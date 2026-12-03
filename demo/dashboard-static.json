@@ -155,15 +155,234 @@
           ]
         },
         "metrics": {
-          "mergedPrs": 22,
-          "lines": 20871,
-          "reviewComments": 129,
+          "mergedPrs": 28,
+          "lines": 165369,
+          "reviewComments": 146,
           "ratedPrs": 1,
           "averageScore": 3.0,
           "poorPrs": 0,
           "excellentPrs": 0
         },
         "prs": [
+          {
+            "id": 1456,
+            "title": "[fix] Fix DeepSeek V4.1 Inductor fullgraph compilation with CP and forced MoE load balancing",
+            "author": "hitwdy",
+            "mergedAt": "2026-12-03T17:47:42+08:00",
+            "lines": 133,
+            "reviews": 5,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "zzyyjj012",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1456",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "experiments/torchao-npu/tests/unit_tests/quantized_modules/deepseek_v4_1/test_attention_metadata.py:6",
+                "body": "当前PR改动代码超过1k行，建议拆分PR后合入。 问题编号：R1456-001 <!-- pilot-issue:853:1 --> <!-- pilot-review:7444eed732864dbabb9331cfd64c1b16:93056a648c013eacaf43aeea --> 审查版本：`f1cffd24656ea89ce574bcb0b2f6a0276fdd9cc3`",
+                "createdAt": "2026-12-02T15:10:44+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/models/deepseek_v4/metadata.py:186",
+                "body": "实际位置是 experiments/torchao-npu/torchao_npu/quantized_modules/deepseek_v4_1/attention_metadata.py:121/134/200-209 与 .../deepseek_v4_1/sparse_attention.py:100/226-231（不在本次 diff 内）。这行让 ratio<=0 也生成零长度 `KernelFrame`、ratio==1 的 residual 从 None 变成全零，但量化 backend 仍按 `cmp_k is None` 判断：ratio=0 层训练第一个 block 就会因 `cmp_k` 非 None 且 `aux_loss is None` 抛 `ValueError`；ratio=1 在 A5 上会把全零 `cmp_residual_k(v)` 传给 SMLA/SLIKG，重新触发本 PR 要修的 EZ0037。建议同步修改 torchao 量化路径：用 `ratio > 0`/`_IS_A5` 生成 options，kernel 边界复用 `_kernel_cmp_operands`（ratio==0 时 1-token 占位、indices=None）。 级别：严重(S1) 问题编号：R1456-002 <!-- pilot-issue:853:2 --> <!-- pilot-review:3be38b3421904f7f99243cd6bbd2c4a8:a09dc21c346b3dcb134b63cb --> 审查版本：`f1cffd24656ea89ce574bcb0b2f6a0276fdd9cc3`",
+                "createdAt": "2026-12-02T15:27:28+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/models/deepseek_v4/cp_collectives.py:42",
+                "body": "按仓库 `.pre-commit-config.yaml` 参数实际执行 ruff 0.14.14：本行 `# noqa: BLE001` 是 RUF100（BLE001 规则未启用，应删掉 noqa）；`parallelize.py:74` 的 `# noqa: S102` 同理；`context_parallel.py` import 块触发 I001，且 `cp_collectives.py` 与 `override/deepseek_v4/sparse_attn/ascendc.py` 会被 `ruff format` 改写。仓库 AGENTS 要求完整 pre-commit 通过，提交前请修复并重新格式化。 问题编号：R1456-003 <!-- pilot-issue:853:3 --> <!-- pilot-review:3be38b3421904f7f99243cd6bbd2c4a8:a52dc53d6bed97b874c9e1b3 --> 审查版本：`f1cffd24656ea89ce574bcb0b2f6a0276fdd9cc3`",
+                "createdAt": "2026-12-02T15:27:30+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "experiments/torchao-npu/tests/unit_tests/quantized_modules/deepseek_v4_1/test_attention_metadata.py:87",
+                "body": "一般(S2): 【文档同步】需要补充或更新文档。 本 PR 的文档同步要求： 本 PR 把 CP 侧的 `cmp_k`/`idx_k` 从“converter 声明 `S(1) -> R` 的声明式 all-gather”改成“converter 两侧都声明 R，由 `CPAttention`/`CPIndexer` 在 wrapper 内用 `all_gather_along_dim` 手动 gather”。未改动的 `docs/feature_guides/deepseek_v4_tnd.md` 仍在描述旧机制，属于被本 PR 失效的既有文档；同时新的“空压缩几何的 `cmp_k` 是零长度张量、ratio=1 residual 全零、A5 在 kernel 边界用 1-token 占位”不变量值得补一句。 1. `docs/feature_guides/deepseek_v4_tnd.md:139`：把“CP 下由 converter 声明 `S(1) -> R` 的 all-gather”改为“converter 将 `in_src/in_dst` 都声明为 R，`CPAttention`/`CPIndexer` 用 `all_gather_along_dim`（先转置到 dim 0）完成整行 gather”。 2. `docs/feature_guides/deepseek_v4_tnd.md:48`：同步流程图里的同一句 `S(1) -> R 声明式 all-gather` 描述。 3. `docs/feature_guides/deepseek_v4_tnd.md:161`：补充说明窗口层（ratio=0）现在携带零长度 `cmp_k` frame，A5 fused kernel 在调用边界用 1-token 占位、`cmp_sparse_indices=None`。 问题编号：R1456-004 <!-- pilot-issue:853:4 --> <!-- pilot-review:3be38b3421904f7f99243cd6bbd2c4a8:4857b51b443de24773ce79ef --> 审查版本：`f1cffd24656ea89ce574bcb0b2f6a0276fdd9cc3`",
+                "createdAt": "2026-12-02T15:27:31+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/models/deepseek_v4/metadata.py:39",
+                "body": "一般(S2): 【文档同步】需要补充或更新文档。 本 PR 的文档同步要求： 本区间移除了 `FlattenMetadata` / `WindowMetadata` 上的 `send_split` / `recv_split` 属性，只保留 `send_counts` / `recv_counts` 张量字段（`torchtitan_npu/models/deepseek_v4/metadata.py:52-53`、`77-78`），但两份已有文档仍按旧属性名描述；读者按文档访问会得到 `AttributeError`。按 `docs/AGENTS.md`，功能/开发者文档应描述当前已实现事实。 1. `docs/feature_guides/deepseek_v4_tnd.md:73`：把 `send_index` / `send_split` / `recv_split` 更新为 `send_index` / `send_counts` / `recv_counts`。 2. `docs/developer_guides/context_parallel.md:76`：把 `send_split` / `recv_split` 更新为 `send_counts` / `recv_counts`，并说明它们是 CPU 张量、在 collective 调用处用 `.tolist()` 转成分段列表。 问题编号：R1456-005 <!-- pilot-issue:853:5 --> <!-- pilot-review:68b41a84ce6846bcad05d5ce18aa4237:2537ec36343f78b1fff11a51 --> 审查版本：`49a8b22700ec8bfd33d89f9a3a93138eeef4bbf0`",
+                "createdAt": "2026-12-03T16:06:25+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1425,
+            "title": "[feat] Implement suspend preemption on the 040 branch.",
+            "author": "zhangguoguang",
+            "mergedAt": "2026-12-03T11:45:54+08:00",
+            "lines": 1731,
+            "reviews": 7,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "",
+            "nonstandardReason": "",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1425",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": ".ci/test_torchft_preemption_patch.sh:2",
+                "body": "当前PR改动代码超过1k行，建议拆分PR后合入。 问题编号：R1425-001 <!-- pilot-issue:822:1 --> <!-- pilot-review:4a8f1e9203ab429a9a4b990853684d35:71d1b17d3dc82eeae916e023 --> 审查版本：`7b65daa03c28e65d114daa513217a331650c12cd`",
+                "createdAt": "2026-11-30T11:13:34+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": ".ci/test_torchft_preemption_patch.sh:2",
+                "body": "**缺少精度验证结果** 本 PR 修改了可能影响数值结果的代码路径，但 PR 描述中没有看到精度验证结果及精度是否正常的说明。 请参考 [精度对齐开发指南](../blob/master/docs/developer_guides/numerical_alignment.md) 完成精度验证， 并将验证结果（对齐目标、指标数值、是否满足阈值）写入 PR 描述。 问题编号：R1425-002 <!-- pilot-issue:822:2 --> <!-- pilot-review:838a8c5e360f4b098e4197734b942af5:091c421858fee378b080d15a --> 审查版本：`7b65daa03c28e65d114daa513217a331650c12cd`",
+                "createdAt": "2026-11-30T11:29:08+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "pyproject.toml:32",
+                "body": "一般(S2): 问题：新增 launcher 单测会 `import psutil`（stop_local/live_workers/drain_local/launch），但 psutil 只声明在 `torchft` 可选 extra 里，仓内 UT 安装链路不会安装它：`.ci/unit_test.sh` 用 `--no-deps` 装 `torchft==0.2.0`，再 `pip install --no-deps -e .`，都不带 extras，`requirements-dev.txt` 也没有 psutil，torchft 0.2.0 自身也不依赖 psutil。 后果：UT 镜像若未预装 psutil，`test_stop_local_leaves_another_launch_running`、`test_supervise_retries_release_for_registered_instance` 和两个 `test_launcher_*` 会直接 `ModuleNotFoundError`，新增能力失去 CPU 回归。 建议：在 `.ci/unit_test.sh` 的 torchft 安装行追加 `'psutil'`，或把 psutil 固定进 `requirements-dev.txt`，让测试依赖来自声明而不是基础镜像。 问题编号：R1425-003 <!-- pilot-issue:822:3 --> <!-- pilot-review:838a8c5e360f4b098e4197734b942af5:e432a9d5b0fb87a8eb280722 --> 审查版本：`7b65daa03c28e65d114daa513217a331650c12cd`",
+                "createdAt": "2026-11-30T11:29:10+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/patches/torchft/torchft-0.2.0-lighthouse-preemption.patch:264",
+                "body": "`Phase::Preparing` 这里有个容错隐患：`L264-267` 把「incumbent 还在跑本步、心跳新鲜只是还没进 quorum」和「incumbent 进程已经崩了、心跳超时」混在一起直接 `return false`，导致 `_quorum_tick` 一直跳过 `quorum_compute` 直到 `TORCHFT_PREEMPT_TIMEOUT_SECONDS`（默认 600s）才取消。而训练侧默认 `quorum_timeout_seconds = 60`，只要有副本在 `Preparing` 窗口意外退出，幸存副本在 60s 时就会先因 quorum 超时崩掉，配了 `min_replica_size = 1` 也降级不下去（而且有新实例加入时下面 `participants.len() != lease.incumbents.len()` 也会被这个 `return false` 挡住 600s）。建议在 `Preparing` 里先判断是否有任一 incumbent 心跳过期或出现非 incumbent 成员，命中就立刻置 `Phase::Cancelled` 并 `return true`。不过改补丁会影响已发布的 `0.2.0+preempt.1` 预编译 wheel 且和 `master` 分叉，如果本 PR 想先严格对齐 `master` / wheel，也可以开 follow-up PR 同步修两边并重打 wheel。",
+                "createdAt": "2026-11-30T20:25:48+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".ci/test_torchft_preemption_patch.sh:23",
+                "body": "这段缺 `cargo` 时的兜底安装有两个小问题：一是直接装进了 `$HOME/.cargo` / `$HOME/.rustup`，如果在开发机本地跑脚本会静默改 `$HOME` 且不会被上面的 `trap` 清理，建议自动安装时把 `CARGO_HOME=\"$work/cargo\"` 和 `RUSTUP_HOME=\"$work/rustup\"` 限定在临时目录里；二是下面 `torchft-0.2.0.tar.gz` 都做了严格的 sha256 校验，但这里在线拉无校验的 `sh.rustup.rs` + 浮动 `stable` 工具链 + 每次 `apt-get install`，长期容易受外网或 Rust 新版波动影响，建议至少锁一下 Rust 工具链版本，后续把 `cargo`/`protoc`/`libprotobuf-dev` 固化进 CI 基础镜像。另外顺便提醒下，当前 PR 带 `stat/needs-squash`（含 4 个重复的 CI 调试 commit），合入前记得 squash 成单提交。",
+                "createdAt": "2026-11-30T20:25:50+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/torchtitan/experiments/torchft/preempt.py:167",
+                "body": "`L167-176` 这几处用户输入/环境校验（`state[\"layout\"][slot][node]` 找不到、`ASCEND_RT_VISIBLE_DEVICES` / `TORCHFT_PREEMPT_TOKEN` 没配、`fcntl.flock` 重复启动抢锁）目前都是直接抛裸 `KeyError` 或 `BlockingIOError`，排查起来不太友好。建议参考上面 `worker_directory` 包装成带提示信息的 `ValueError`；顺手在 `test_native_preempt.py` 里把 `enable_preemption=True` 搭配 `min_replica_size == group_size` 和 `TT_PREEMPT_SLOT` 不匹配这两个校验分支也补一下单测。",
+                "createdAt": "2026-11-30T20:25:51+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "mystri",
+                "path": ".ci/test_torchft_preemption_patch.sh:1",
+                "body": "不适合在torchtitan-npu验证rust patch，移除对.gitcode 的修改以及该测试",
+                "createdAt": "2026-12-01T17:04:11+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1459,
+            "title": "[test] Verify hosted CI on 0.3.0",
+            "author": "mystri",
+            "mergedAt": "2026-12-03T10:33:33+08:00",
+            "lines": 122,
+            "reviews": 0,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "zhaowei1936",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1459",
+            "detail": []
+          },
+          {
+            "id": 1409,
+            "title": "[feat] support DeepSeek V4 GraphTrainer document CP",
+            "author": "wanlinan",
+            "mergedAt": "2026-12-03T09:39:50+08:00",
+            "lines": 868,
+            "reviews": 4,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "little13king",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1409",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/integration_tests/deepseek_cp.py:5",
+                "body": "**缺少精度验证结果** 本 PR 修改了可能影响数值结果的代码路径，但 PR 描述中没有看到精度验证结果及精度是否正常的说明。 请参考 [精度对齐开发指南](../blob/master/docs/developer_guides/numerical_alignment.md) 完成精度验证， 并将验证结果（对齐目标、指标数值、是否满足阈值）写入 PR 描述。 问题编号：R1409-001 <!-- pilot-issue:806:1 --> <!-- pilot-review:31bcdd9494e34a72adce80ac03e8cf26:9a3d862f37b8bb61a48ad474 --> 审查版本：`03d4f5745ef7a6f3af9380f32e82ec8786768724`",
+                "createdAt": "2026-11-28T15:55:59+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/integration_tests/deepseek_cp.py:24",
+                "body": "一般(S2): 【文档同步】需要补充或更新文档。 本 PR 的文档同步要求： PR 移除了 GraphTrainer 对 CP 的禁止并新增 graph CP 集成用例，但现有功能文档仍把该组合写成不支持，属于支持范围与实现冲突，未同步会误导使用者。 1. `docs/feature_guides/deepseek_v4_graph_trainer.md:68`：把「Context Parallel | 不支持（DSV4 稀疏注意力编译路径未适配 CP）」改为当前真实范围——V4 GraphTrainer 支持逐文档 CP（TP=PP=1、连续切分布局），V4.1 GraphTrainer 仍不支持。 2. `docs/feature_guides/deepseek_v4_graph_trainer.md:38`：补充 cp>1 时模型配置改为 `GraphTrainerV4DocumentCPModel.Config`，compile 使用 `enable_passes=False`、`memory_policy=\"none\"`。 3. `docs/feature_guides/context_parallel.md:34`：更新 `deepseek_cp` 套件说明，加入 `dsv4_graph_cp2_chunk`、`dsv4_graph_cp2_chunk_ga2`（2 卡、3 步）和 `dsv4_graph_cp1_native_ga2`（1 卡、3 步），并说明它们 `check_loss=False`。 问题编号：R1409-002 <!-- pilot-issue:806:2 --> <!-- pilot-review:31bcdd9494e34a72adce80ac03e8cf26:41cfd4f2cf1d71d1d3f135d6 --> 审查版本：`03d4f5745ef7a6f3af9380f32e82ec8786768724`",
+                "createdAt": "2026-11-28T15:56:02+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/extensions/torchtitan/experiments/graph_trainer/test_context_parallel.py:19",
+                "body": "一般(S2): 【文档同步】需要补充或更新文档。 本 PR 的文档同步要求： 本次增量通过 `GraphTrainerV4DocumentCPModel._cp_shard` 把交换 split 改为运行时形状，正式支持 V4 GraphTrainer 逐文档 CP；但 `docs/feature_guides/deepseek_v4_graph_trainer.md` 支持矩阵仍写“Context Parallel 不支持”，`docs/feature_guides/context_parallel.md` 的双卡集成用例说明也未提 graph CP，与实现冲突，会误导用户。 1. `docs/feature_guides/deepseek_v4_graph_trainer.md:68`：把“Context Parallel | 不支持（DSV4 稀疏注意力编译路径未适配 CP）”改为当前真实范围——V4 GraphTrainer 支持逐文档 CP（TP=PP=1、连续切分布局），V4.1 GraphTrainer 仍不支持。 2. `docs/feature_guides/deepseek_v4_graph_trainer.md:38`：补充 cp>1 时模型配置改用 `GraphTrainerV4DocumentCPModel.Config`，compile 使用 `enable_passes=False`、`memory_policy=\"none\"`，并说明交换 split 为运行时形状、图可跨文档布局复用。 3. `docs/feature_guides/context_parallel.md:34`：更新 `deepseek_cp` 套件说明，加入 graph CP 用例 `dsv4_graph_cp2_chunk`、`dsv4_graph_cp2_chunk_ga2`（2 卡、3 步）和 `dsv4_graph_cp1_native_ga2`（1 卡、3 步），并说明它们 `check_loss=False`。 问题编号：R1409-003 <!-- pilot-issue:806:3 --> <!-- pilot-review:a44aef7ca55a409ab5a73b1ca71e5a46:e09d894f8f4e384464502ba0 --> 审查版本：`3662cc3bf54bbbf11ebafe70527b073b63af84ee`",
+                "createdAt": "2026-11-30T14:51:43+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "docs/assets/deepseek_v4_graph_trainer_cp_accuracy.json:2",
+                "body": "当前PR改动代码超过1k行，建议拆分PR后合入。 问题编号：R1409-004 <!-- pilot-issue:806:4 --> <!-- pilot-review:82a64595f7e94c2ba94b1cafef309ac4:01833f29ad04411f244233a0 --> 审查版本：`2874c5293b7a5edca86c4147dc9480086bce7ab5`",
+                "createdAt": "2026-12-01T11:29:42+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1457,
+            "title": "[refactor] 为 0.4.0 切换到 master 保留双分支历史",
+            "author": "mystri",
+            "mergedAt": "2026-12-03T09:26:27+08:00",
+            "lines": 141640,
+            "reviews": 1,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "zhaowei1936",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1457",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": ".agents/AGENTS.md:6",
+                "body": "当前PR改动代码超过1k行，建议拆分PR后合入。 问题编号：R1457-001 <!-- pilot-issue:854:1 --> <!-- pilot-review:51c919e681f74ffc95fdd9a6ad2ba0b6:b2b20edd5ed3a661d0b23184 --> 审查版本：`049638ff1583830eceafd232d2bb749a5dbf0afc`",
+                "createdAt": "2026-12-02T19:56:50+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1463,
+            "title": "[ci] 为 x86 UT 选择新版 Redis 缓存镜像标签",
+            "author": "mystri",
+            "mergedAt": "2026-12-03T09:03:50+08:00",
+            "lines": 4,
+            "reviews": 0,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "songchangxia",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1463",
+            "detail": []
+          },
           {
             "id": 1433,
             "title": "[ci] Run native TorchTitan 0.4.0 recipes with prepared test dependencies",
@@ -1453,12 +1672,12 @@
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 57,
+            "review_comments": 60,
             "scored_prs": 1,
             "scored_poor": 0,
             "scored_excellent": 0,
             "nonstandard_prs": 3,
-            "review_prs": 11
+            "review_prs": 12
           },
           {
             "name": "Messi8",
@@ -1468,18 +1687,18 @@
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 39,
+            "review_comments": 52,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
             "nonstandard_prs": 0,
-            "review_prs": 11
+            "review_prs": 15
           },
           {
             "name": "hitwdy",
-            "submit_prs": 3,
-            "submit_lines": 3862,
-            "received_reviews": 8,
+            "submit_prs": 4,
+            "submit_lines": 3995,
+            "received_reviews": 13,
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
@@ -1507,18 +1726,33 @@
           },
           {
             "name": "mystri",
-            "submit_prs": 4,
-            "submit_lines": 2877,
-            "received_reviews": 26,
+            "submit_prs": 7,
+            "submit_lines": 144643,
+            "received_reviews": 27,
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 2,
+            "review_comments": 3,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
             "nonstandard_prs": 0,
-            "review_prs": 2
+            "review_prs": 3
+          },
+          {
+            "name": "zhangguoguang",
+            "submit_prs": 4,
+            "submit_lines": 2117,
+            "received_reviews": 7,
+            "rated_prs": 0,
+            "poor_prs": 0,
+            "excellent_prs": 0,
+            "review_comments": 0,
+            "scored_prs": 0,
+            "scored_poor": 0,
+            "scored_excellent": 0,
+            "nonstandard_prs": 0,
+            "review_prs": 0
           },
           {
             "name": "zhaoxi1029",
@@ -1534,21 +1768,6 @@
             "scored_excellent": 0,
             "nonstandard_prs": 0,
             "review_prs": 1
-          },
-          {
-            "name": "zhangguoguang",
-            "submit_prs": 3,
-            "submit_lines": 386,
-            "received_reviews": 0,
-            "rated_prs": 0,
-            "poor_prs": 0,
-            "excellent_prs": 0,
-            "review_comments": 0,
-            "scored_prs": 0,
-            "scored_poor": 0,
-            "scored_excellent": 0,
-            "nonstandard_prs": 0,
-            "review_prs": 0
           },
           {
             "name": "leedongkun30-arch",
@@ -1577,7 +1796,7 @@
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
-            "nonstandard_prs": 6,
+            "nonstandard_prs": 8,
             "review_prs": 0
           },
           {
@@ -1615,6 +1834,21 @@
             "submit_prs": 1,
             "submit_lines": 1827,
             "received_reviews": 9,
+            "rated_prs": 0,
+            "poor_prs": 0,
+            "excellent_prs": 0,
+            "review_comments": 0,
+            "scored_prs": 0,
+            "scored_poor": 0,
+            "scored_excellent": 0,
+            "nonstandard_prs": 0,
+            "review_prs": 0
+          },
+          {
+            "name": "wanlinan",
+            "submit_prs": 1,
+            "submit_lines": 868,
+            "received_reviews": 4,
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
@@ -1671,6 +1905,21 @@
             "review_prs": 0
           },
           {
+            "name": "zzyyjj012",
+            "submit_prs": 0,
+            "submit_lines": 0,
+            "received_reviews": 0,
+            "rated_prs": 0,
+            "poor_prs": 0,
+            "excellent_prs": 0,
+            "review_comments": 1,
+            "scored_prs": 0,
+            "scored_poor": 0,
+            "scored_excellent": 0,
+            "nonstandard_prs": 3,
+            "review_prs": 1
+          },
+          {
             "name": "weixin_69877254",
             "submit_prs": 0,
             "submit_lines": 0,
@@ -1686,19 +1935,34 @@
             "review_prs": 1
           },
           {
-            "name": "zzyyjj012",
+            "name": "little13king",
             "submit_prs": 0,
             "submit_lines": 0,
             "received_reviews": 0,
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 1,
+            "review_comments": 0,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
-            "nonstandard_prs": 2,
-            "review_prs": 1
+            "nonstandard_prs": 1,
+            "review_prs": 0
+          },
+          {
+            "name": "songchangxia",
+            "submit_prs": 0,
+            "submit_lines": 0,
+            "received_reviews": 0,
+            "rated_prs": 0,
+            "poor_prs": 0,
+            "excellent_prs": 0,
+            "review_comments": 0,
+            "scored_prs": 0,
+            "scored_poor": 0,
+            "scored_excellent": 0,
+            "nonstandard_prs": 1,
+            "review_prs": 0
           },
           {
             "name": "panchao-gitcode",
@@ -1762,14 +2026,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -5154,14 +5418,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -7594,14 +7858,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -9079,14 +9343,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -11084,14 +11348,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -12744,14 +13008,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -15062,14 +15326,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -15898,14 +16162,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -17041,14 +17305,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -19710,14 +19974,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -22524,14 +22788,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -25019,14 +25283,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -26314,14 +26578,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -28225,14 +28489,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -30223,14 +30487,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -32010,14 +32274,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -33421,14 +33685,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -34009,14 +34273,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -34934,14 +35198,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -35950,14 +36214,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -36807,14 +37071,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -37811,14 +38075,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -39142,14 +39406,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -39761,14 +40025,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -41080,14 +41344,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -42606,14 +42870,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -44578,14 +44842,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -45902,14 +46166,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -46626,14 +46890,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -47477,14 +47741,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -48326,14 +48590,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -48618,14 +48882,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -49495,14 +49759,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -50054,14 +50318,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -51202,14 +51466,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -51793,14 +52057,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -52139,14 +52403,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -53076,14 +53340,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -53529,14 +53793,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -54351,14 +54615,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -54608,14 +54872,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -54885,14 +55149,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -55614,14 +55878,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       }
@@ -55706,15 +55970,234 @@
           ]
         },
         "metrics": {
-          "mergedPrs": 14,
-          "lines": 5857,
-          "reviewComments": 67,
+          "mergedPrs": 20,
+          "lines": 150355,
+          "reviewComments": 84,
           "ratedPrs": 0,
           "averageScore": null,
           "poorPrs": 0,
           "excellentPrs": 0
         },
         "prs": [
+          {
+            "id": 1456,
+            "title": "[fix] Fix DeepSeek V4.1 Inductor fullgraph compilation with CP and forced MoE load balancing",
+            "author": "hitwdy",
+            "mergedAt": "2026-12-03T17:47:42+08:00",
+            "lines": 133,
+            "reviews": 5,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "zzyyjj012",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1456",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "experiments/torchao-npu/tests/unit_tests/quantized_modules/deepseek_v4_1/test_attention_metadata.py:6",
+                "body": "当前PR改动代码超过1k行，建议拆分PR后合入。 问题编号：R1456-001 <!-- pilot-issue:853:1 --> <!-- pilot-review:7444eed732864dbabb9331cfd64c1b16:93056a648c013eacaf43aeea --> 审查版本：`f1cffd24656ea89ce574bcb0b2f6a0276fdd9cc3`",
+                "createdAt": "2026-12-02T15:10:44+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/models/deepseek_v4/metadata.py:186",
+                "body": "实际位置是 experiments/torchao-npu/torchao_npu/quantized_modules/deepseek_v4_1/attention_metadata.py:121/134/200-209 与 .../deepseek_v4_1/sparse_attention.py:100/226-231（不在本次 diff 内）。这行让 ratio<=0 也生成零长度 `KernelFrame`、ratio==1 的 residual 从 None 变成全零，但量化 backend 仍按 `cmp_k is None` 判断：ratio=0 层训练第一个 block 就会因 `cmp_k` 非 None 且 `aux_loss is None` 抛 `ValueError`；ratio=1 在 A5 上会把全零 `cmp_residual_k(v)` 传给 SMLA/SLIKG，重新触发本 PR 要修的 EZ0037。建议同步修改 torchao 量化路径：用 `ratio > 0`/`_IS_A5` 生成 options，kernel 边界复用 `_kernel_cmp_operands`（ratio==0 时 1-token 占位、indices=None）。 级别：严重(S1) 问题编号：R1456-002 <!-- pilot-issue:853:2 --> <!-- pilot-review:3be38b3421904f7f99243cd6bbd2c4a8:a09dc21c346b3dcb134b63cb --> 审查版本：`f1cffd24656ea89ce574bcb0b2f6a0276fdd9cc3`",
+                "createdAt": "2026-12-02T15:27:28+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/models/deepseek_v4/cp_collectives.py:42",
+                "body": "按仓库 `.pre-commit-config.yaml` 参数实际执行 ruff 0.14.14：本行 `# noqa: BLE001` 是 RUF100（BLE001 规则未启用，应删掉 noqa）；`parallelize.py:74` 的 `# noqa: S102` 同理；`context_parallel.py` import 块触发 I001，且 `cp_collectives.py` 与 `override/deepseek_v4/sparse_attn/ascendc.py` 会被 `ruff format` 改写。仓库 AGENTS 要求完整 pre-commit 通过，提交前请修复并重新格式化。 问题编号：R1456-003 <!-- pilot-issue:853:3 --> <!-- pilot-review:3be38b3421904f7f99243cd6bbd2c4a8:a52dc53d6bed97b874c9e1b3 --> 审查版本：`f1cffd24656ea89ce574bcb0b2f6a0276fdd9cc3`",
+                "createdAt": "2026-12-02T15:27:30+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "experiments/torchao-npu/tests/unit_tests/quantized_modules/deepseek_v4_1/test_attention_metadata.py:87",
+                "body": "一般(S2): 【文档同步】需要补充或更新文档。 本 PR 的文档同步要求： 本 PR 把 CP 侧的 `cmp_k`/`idx_k` 从“converter 声明 `S(1) -> R` 的声明式 all-gather”改成“converter 两侧都声明 R，由 `CPAttention`/`CPIndexer` 在 wrapper 内用 `all_gather_along_dim` 手动 gather”。未改动的 `docs/feature_guides/deepseek_v4_tnd.md` 仍在描述旧机制，属于被本 PR 失效的既有文档；同时新的“空压缩几何的 `cmp_k` 是零长度张量、ratio=1 residual 全零、A5 在 kernel 边界用 1-token 占位”不变量值得补一句。 1. `docs/feature_guides/deepseek_v4_tnd.md:139`：把“CP 下由 converter 声明 `S(1) -> R` 的 all-gather”改为“converter 将 `in_src/in_dst` 都声明为 R，`CPAttention`/`CPIndexer` 用 `all_gather_along_dim`（先转置到 dim 0）完成整行 gather”。 2. `docs/feature_guides/deepseek_v4_tnd.md:48`：同步流程图里的同一句 `S(1) -> R 声明式 all-gather` 描述。 3. `docs/feature_guides/deepseek_v4_tnd.md:161`：补充说明窗口层（ratio=0）现在携带零长度 `cmp_k` frame，A5 fused kernel 在调用边界用 1-token 占位、`cmp_sparse_indices=None`。 问题编号：R1456-004 <!-- pilot-issue:853:4 --> <!-- pilot-review:3be38b3421904f7f99243cd6bbd2c4a8:4857b51b443de24773ce79ef --> 审查版本：`f1cffd24656ea89ce574bcb0b2f6a0276fdd9cc3`",
+                "createdAt": "2026-12-02T15:27:31+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/models/deepseek_v4/metadata.py:39",
+                "body": "一般(S2): 【文档同步】需要补充或更新文档。 本 PR 的文档同步要求： 本区间移除了 `FlattenMetadata` / `WindowMetadata` 上的 `send_split` / `recv_split` 属性，只保留 `send_counts` / `recv_counts` 张量字段（`torchtitan_npu/models/deepseek_v4/metadata.py:52-53`、`77-78`），但两份已有文档仍按旧属性名描述；读者按文档访问会得到 `AttributeError`。按 `docs/AGENTS.md`，功能/开发者文档应描述当前已实现事实。 1. `docs/feature_guides/deepseek_v4_tnd.md:73`：把 `send_index` / `send_split` / `recv_split` 更新为 `send_index` / `send_counts` / `recv_counts`。 2. `docs/developer_guides/context_parallel.md:76`：把 `send_split` / `recv_split` 更新为 `send_counts` / `recv_counts`，并说明它们是 CPU 张量、在 collective 调用处用 `.tolist()` 转成分段列表。 问题编号：R1456-005 <!-- pilot-issue:853:5 --> <!-- pilot-review:68b41a84ce6846bcad05d5ce18aa4237:2537ec36343f78b1fff11a51 --> 审查版本：`49a8b22700ec8bfd33d89f9a3a93138eeef4bbf0`",
+                "createdAt": "2026-12-03T16:06:25+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1425,
+            "title": "[feat] Implement suspend preemption on the 040 branch.",
+            "author": "zhangguoguang",
+            "mergedAt": "2026-12-03T11:45:54+08:00",
+            "lines": 1731,
+            "reviews": 7,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "",
+            "nonstandardReason": "",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1425",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": ".ci/test_torchft_preemption_patch.sh:2",
+                "body": "当前PR改动代码超过1k行，建议拆分PR后合入。 问题编号：R1425-001 <!-- pilot-issue:822:1 --> <!-- pilot-review:4a8f1e9203ab429a9a4b990853684d35:71d1b17d3dc82eeae916e023 --> 审查版本：`7b65daa03c28e65d114daa513217a331650c12cd`",
+                "createdAt": "2026-11-30T11:13:34+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": ".ci/test_torchft_preemption_patch.sh:2",
+                "body": "**缺少精度验证结果** 本 PR 修改了可能影响数值结果的代码路径，但 PR 描述中没有看到精度验证结果及精度是否正常的说明。 请参考 [精度对齐开发指南](../blob/master/docs/developer_guides/numerical_alignment.md) 完成精度验证， 并将验证结果（对齐目标、指标数值、是否满足阈值）写入 PR 描述。 问题编号：R1425-002 <!-- pilot-issue:822:2 --> <!-- pilot-review:838a8c5e360f4b098e4197734b942af5:091c421858fee378b080d15a --> 审查版本：`7b65daa03c28e65d114daa513217a331650c12cd`",
+                "createdAt": "2026-11-30T11:29:08+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "pyproject.toml:32",
+                "body": "一般(S2): 问题：新增 launcher 单测会 `import psutil`（stop_local/live_workers/drain_local/launch），但 psutil 只声明在 `torchft` 可选 extra 里，仓内 UT 安装链路不会安装它：`.ci/unit_test.sh` 用 `--no-deps` 装 `torchft==0.2.0`，再 `pip install --no-deps -e .`，都不带 extras，`requirements-dev.txt` 也没有 psutil，torchft 0.2.0 自身也不依赖 psutil。 后果：UT 镜像若未预装 psutil，`test_stop_local_leaves_another_launch_running`、`test_supervise_retries_release_for_registered_instance` 和两个 `test_launcher_*` 会直接 `ModuleNotFoundError`，新增能力失去 CPU 回归。 建议：在 `.ci/unit_test.sh` 的 torchft 安装行追加 `'psutil'`，或把 psutil 固定进 `requirements-dev.txt`，让测试依赖来自声明而不是基础镜像。 问题编号：R1425-003 <!-- pilot-issue:822:3 --> <!-- pilot-review:838a8c5e360f4b098e4197734b942af5:e432a9d5b0fb87a8eb280722 --> 审查版本：`7b65daa03c28e65d114daa513217a331650c12cd`",
+                "createdAt": "2026-11-30T11:29:10+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/patches/torchft/torchft-0.2.0-lighthouse-preemption.patch:264",
+                "body": "`Phase::Preparing` 这里有个容错隐患：`L264-267` 把「incumbent 还在跑本步、心跳新鲜只是还没进 quorum」和「incumbent 进程已经崩了、心跳超时」混在一起直接 `return false`，导致 `_quorum_tick` 一直跳过 `quorum_compute` 直到 `TORCHFT_PREEMPT_TIMEOUT_SECONDS`（默认 600s）才取消。而训练侧默认 `quorum_timeout_seconds = 60`，只要有副本在 `Preparing` 窗口意外退出，幸存副本在 60s 时就会先因 quorum 超时崩掉，配了 `min_replica_size = 1` 也降级不下去（而且有新实例加入时下面 `participants.len() != lease.incumbents.len()` 也会被这个 `return false` 挡住 600s）。建议在 `Preparing` 里先判断是否有任一 incumbent 心跳过期或出现非 incumbent 成员，命中就立刻置 `Phase::Cancelled` 并 `return true`。不过改补丁会影响已发布的 `0.2.0+preempt.1` 预编译 wheel 且和 `master` 分叉，如果本 PR 想先严格对齐 `master` / wheel，也可以开 follow-up PR 同步修两边并重打 wheel。",
+                "createdAt": "2026-11-30T20:25:48+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".ci/test_torchft_preemption_patch.sh:23",
+                "body": "这段缺 `cargo` 时的兜底安装有两个小问题：一是直接装进了 `$HOME/.cargo` / `$HOME/.rustup`，如果在开发机本地跑脚本会静默改 `$HOME` 且不会被上面的 `trap` 清理，建议自动安装时把 `CARGO_HOME=\"$work/cargo\"` 和 `RUSTUP_HOME=\"$work/rustup\"` 限定在临时目录里；二是下面 `torchft-0.2.0.tar.gz` 都做了严格的 sha256 校验，但这里在线拉无校验的 `sh.rustup.rs` + 浮动 `stable` 工具链 + 每次 `apt-get install`，长期容易受外网或 Rust 新版波动影响，建议至少锁一下 Rust 工具链版本，后续把 `cargo`/`protoc`/`libprotobuf-dev` 固化进 CI 基础镜像。另外顺便提醒下，当前 PR 带 `stat/needs-squash`（含 4 个重复的 CI 调试 commit），合入前记得 squash 成单提交。",
+                "createdAt": "2026-11-30T20:25:50+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/torchtitan/experiments/torchft/preempt.py:167",
+                "body": "`L167-176` 这几处用户输入/环境校验（`state[\"layout\"][slot][node]` 找不到、`ASCEND_RT_VISIBLE_DEVICES` / `TORCHFT_PREEMPT_TOKEN` 没配、`fcntl.flock` 重复启动抢锁）目前都是直接抛裸 `KeyError` 或 `BlockingIOError`，排查起来不太友好。建议参考上面 `worker_directory` 包装成带提示信息的 `ValueError`；顺手在 `test_native_preempt.py` 里把 `enable_preemption=True` 搭配 `min_replica_size == group_size` 和 `TT_PREEMPT_SLOT` 不匹配这两个校验分支也补一下单测。",
+                "createdAt": "2026-11-30T20:25:51+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "mystri",
+                "path": ".ci/test_torchft_preemption_patch.sh:1",
+                "body": "不适合在torchtitan-npu验证rust patch，移除对.gitcode 的修改以及该测试",
+                "createdAt": "2026-12-01T17:04:11+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1459,
+            "title": "[test] Verify hosted CI on 0.3.0",
+            "author": "mystri",
+            "mergedAt": "2026-12-03T10:33:33+08:00",
+            "lines": 122,
+            "reviews": 0,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "zhaowei1936",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1459",
+            "detail": []
+          },
+          {
+            "id": 1409,
+            "title": "[feat] support DeepSeek V4 GraphTrainer document CP",
+            "author": "wanlinan",
+            "mergedAt": "2026-12-03T09:39:50+08:00",
+            "lines": 868,
+            "reviews": 4,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "little13king",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1409",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/integration_tests/deepseek_cp.py:5",
+                "body": "**缺少精度验证结果** 本 PR 修改了可能影响数值结果的代码路径，但 PR 描述中没有看到精度验证结果及精度是否正常的说明。 请参考 [精度对齐开发指南](../blob/master/docs/developer_guides/numerical_alignment.md) 完成精度验证， 并将验证结果（对齐目标、指标数值、是否满足阈值）写入 PR 描述。 问题编号：R1409-001 <!-- pilot-issue:806:1 --> <!-- pilot-review:31bcdd9494e34a72adce80ac03e8cf26:9a3d862f37b8bb61a48ad474 --> 审查版本：`03d4f5745ef7a6f3af9380f32e82ec8786768724`",
+                "createdAt": "2026-11-28T15:55:59+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/integration_tests/deepseek_cp.py:24",
+                "body": "一般(S2): 【文档同步】需要补充或更新文档。 本 PR 的文档同步要求： PR 移除了 GraphTrainer 对 CP 的禁止并新增 graph CP 集成用例，但现有功能文档仍把该组合写成不支持，属于支持范围与实现冲突，未同步会误导使用者。 1. `docs/feature_guides/deepseek_v4_graph_trainer.md:68`：把「Context Parallel | 不支持（DSV4 稀疏注意力编译路径未适配 CP）」改为当前真实范围——V4 GraphTrainer 支持逐文档 CP（TP=PP=1、连续切分布局），V4.1 GraphTrainer 仍不支持。 2. `docs/feature_guides/deepseek_v4_graph_trainer.md:38`：补充 cp>1 时模型配置改为 `GraphTrainerV4DocumentCPModel.Config`，compile 使用 `enable_passes=False`、`memory_policy=\"none\"`。 3. `docs/feature_guides/context_parallel.md:34`：更新 `deepseek_cp` 套件说明，加入 `dsv4_graph_cp2_chunk`、`dsv4_graph_cp2_chunk_ga2`（2 卡、3 步）和 `dsv4_graph_cp1_native_ga2`（1 卡、3 步），并说明它们 `check_loss=False`。 问题编号：R1409-002 <!-- pilot-issue:806:2 --> <!-- pilot-review:31bcdd9494e34a72adce80ac03e8cf26:41cfd4f2cf1d71d1d3f135d6 --> 审查版本：`03d4f5745ef7a6f3af9380f32e82ec8786768724`",
+                "createdAt": "2026-11-28T15:56:02+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/extensions/torchtitan/experiments/graph_trainer/test_context_parallel.py:19",
+                "body": "一般(S2): 【文档同步】需要补充或更新文档。 本 PR 的文档同步要求： 本次增量通过 `GraphTrainerV4DocumentCPModel._cp_shard` 把交换 split 改为运行时形状，正式支持 V4 GraphTrainer 逐文档 CP；但 `docs/feature_guides/deepseek_v4_graph_trainer.md` 支持矩阵仍写“Context Parallel 不支持”，`docs/feature_guides/context_parallel.md` 的双卡集成用例说明也未提 graph CP，与实现冲突，会误导用户。 1. `docs/feature_guides/deepseek_v4_graph_trainer.md:68`：把“Context Parallel | 不支持（DSV4 稀疏注意力编译路径未适配 CP）”改为当前真实范围——V4 GraphTrainer 支持逐文档 CP（TP=PP=1、连续切分布局），V4.1 GraphTrainer 仍不支持。 2. `docs/feature_guides/deepseek_v4_graph_trainer.md:38`：补充 cp>1 时模型配置改用 `GraphTrainerV4DocumentCPModel.Config`，compile 使用 `enable_passes=False`、`memory_policy=\"none\"`，并说明交换 split 为运行时形状、图可跨文档布局复用。 3. `docs/feature_guides/context_parallel.md:34`：更新 `deepseek_cp` 套件说明，加入 graph CP 用例 `dsv4_graph_cp2_chunk`、`dsv4_graph_cp2_chunk_ga2`（2 卡、3 步）和 `dsv4_graph_cp1_native_ga2`（1 卡、3 步），并说明它们 `check_loss=False`。 问题编号：R1409-003 <!-- pilot-issue:806:3 --> <!-- pilot-review:a44aef7ca55a409ab5a73b1ca71e5a46:e09d894f8f4e384464502ba0 --> 审查版本：`3662cc3bf54bbbf11ebafe70527b073b63af84ee`",
+                "createdAt": "2026-11-30T14:51:43+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "docs/assets/deepseek_v4_graph_trainer_cp_accuracy.json:2",
+                "body": "当前PR改动代码超过1k行，建议拆分PR后合入。 问题编号：R1409-004 <!-- pilot-issue:806:4 --> <!-- pilot-review:82a64595f7e94c2ba94b1cafef309ac4:01833f29ad04411f244233a0 --> 审查版本：`2874c5293b7a5edca86c4147dc9480086bce7ab5`",
+                "createdAt": "2026-12-01T11:29:42+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1457,
+            "title": "[refactor] 为 0.4.0 切换到 master 保留双分支历史",
+            "author": "mystri",
+            "mergedAt": "2026-12-03T09:26:27+08:00",
+            "lines": 141640,
+            "reviews": 1,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "zhaowei1936",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1457",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": ".agents/AGENTS.md:6",
+                "body": "当前PR改动代码超过1k行，建议拆分PR后合入。 问题编号：R1457-001 <!-- pilot-issue:854:1 --> <!-- pilot-review:51c919e681f74ffc95fdd9a6ad2ba0b6:b2b20edd5ed3a661d0b23184 --> 审查版本：`049638ff1583830eceafd232d2bb749a5dbf0afc`",
+                "createdAt": "2026-12-02T19:56:50+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1463,
+            "title": "[ci] 为 x86 UT 选择新版 Redis 缓存镜像标签",
+            "author": "mystri",
+            "mergedAt": "2026-12-03T09:03:50+08:00",
+            "lines": 4,
+            "reviews": 0,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "songchangxia",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1463",
+            "detail": []
+          },
           {
             "id": 1433,
             "title": "[ci] Run native TorchTitan 0.4.0 recipes with prepared test dependencies",
@@ -56427,12 +56910,42 @@
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 23,
+            "review_comments": 36,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
             "nonstandard_prs": 0,
+            "review_prs": 10
+          },
+          {
+            "name": "xuyujun",
+            "submit_prs": 0,
+            "submit_lines": 0,
+            "received_reviews": 0,
+            "rated_prs": 0,
+            "poor_prs": 0,
+            "excellent_prs": 0,
+            "review_comments": 18,
+            "scored_prs": 0,
+            "scored_poor": 0,
+            "scored_excellent": 0,
+            "nonstandard_prs": 1,
             "review_prs": 6
+          },
+          {
+            "name": "hitwdy",
+            "submit_prs": 3,
+            "submit_lines": 718,
+            "received_reviews": 7,
+            "rated_prs": 0,
+            "poor_prs": 0,
+            "excellent_prs": 0,
+            "review_comments": 13,
+            "scored_prs": 0,
+            "scored_poor": 0,
+            "scored_excellent": 0,
+            "nonstandard_prs": 0,
+            "review_prs": 3
           },
           {
             "name": "depeng1994",
@@ -56450,55 +56963,25 @@
             "review_prs": 1
           },
           {
-            "name": "hitwdy",
-            "submit_prs": 2,
-            "submit_lines": 585,
-            "received_reviews": 2,
-            "rated_prs": 0,
-            "poor_prs": 0,
-            "excellent_prs": 0,
-            "review_comments": 13,
-            "scored_prs": 0,
-            "scored_poor": 0,
-            "scored_excellent": 0,
-            "nonstandard_prs": 0,
-            "review_prs": 3
-          },
-          {
-            "name": "xuyujun",
-            "submit_prs": 0,
-            "submit_lines": 0,
-            "received_reviews": 0,
-            "rated_prs": 0,
-            "poor_prs": 0,
-            "excellent_prs": 0,
-            "review_comments": 15,
-            "scored_prs": 0,
-            "scored_poor": 0,
-            "scored_excellent": 0,
-            "nonstandard_prs": 1,
-            "review_prs": 5
-          },
-          {
             "name": "mystri",
-            "submit_prs": 4,
-            "submit_lines": 2877,
-            "received_reviews": 26,
+            "submit_prs": 7,
+            "submit_lines": 144643,
+            "received_reviews": 27,
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 1,
+            "review_comments": 2,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
             "nonstandard_prs": 0,
-            "review_prs": 1
+            "review_prs": 2
           },
           {
             "name": "zhangguoguang",
-            "submit_prs": 3,
-            "submit_lines": 386,
-            "received_reviews": 0,
+            "submit_prs": 4,
+            "submit_lines": 2117,
+            "received_reviews": 7,
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
@@ -56521,7 +57004,22 @@
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
-            "nonstandard_prs": 3,
+            "nonstandard_prs": 5,
+            "review_prs": 0
+          },
+          {
+            "name": "wanlinan",
+            "submit_prs": 1,
+            "submit_lines": 868,
+            "received_reviews": 4,
+            "rated_prs": 0,
+            "poor_prs": 0,
+            "excellent_prs": 0,
+            "review_comments": 0,
+            "scored_prs": 0,
+            "scored_poor": 0,
+            "scored_excellent": 0,
+            "nonstandard_prs": 0,
             "review_prs": 0
           },
           {
@@ -56568,6 +57066,51 @@
             "scored_excellent": 0,
             "nonstandard_prs": 0,
             "review_prs": 1
+          },
+          {
+            "name": "zzyyjj012",
+            "submit_prs": 0,
+            "submit_lines": 0,
+            "received_reviews": 0,
+            "rated_prs": 0,
+            "poor_prs": 0,
+            "excellent_prs": 0,
+            "review_comments": 0,
+            "scored_prs": 0,
+            "scored_poor": 0,
+            "scored_excellent": 0,
+            "nonstandard_prs": 3,
+            "review_prs": 0
+          },
+          {
+            "name": "little13king",
+            "submit_prs": 0,
+            "submit_lines": 0,
+            "received_reviews": 0,
+            "rated_prs": 0,
+            "poor_prs": 0,
+            "excellent_prs": 0,
+            "review_comments": 0,
+            "scored_prs": 0,
+            "scored_poor": 0,
+            "scored_excellent": 0,
+            "nonstandard_prs": 1,
+            "review_prs": 0
+          },
+          {
+            "name": "songchangxia",
+            "submit_prs": 0,
+            "submit_lines": 0,
+            "received_reviews": 0,
+            "rated_prs": 0,
+            "poor_prs": 0,
+            "excellent_prs": 0,
+            "review_comments": 0,
+            "scored_prs": 0,
+            "scored_poor": 0,
+            "scored_excellent": 0,
+            "nonstandard_prs": 1,
+            "review_prs": 0
           },
           {
             "name": "panchao-gitcode",
@@ -56628,32 +57171,17 @@
             "scored_excellent": 0,
             "nonstandard_prs": 1,
             "review_prs": 0
-          },
-          {
-            "name": "zzyyjj012",
-            "submit_prs": 0,
-            "submit_lines": 0,
-            "received_reviews": 0,
-            "rated_prs": 0,
-            "poor_prs": 0,
-            "excellent_prs": 0,
-            "review_comments": 0,
-            "scored_prs": 0,
-            "scored_poor": 0,
-            "scored_excellent": 0,
-            "nonstandard_prs": 2,
-            "review_prs": 0
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -63809,14 +64337,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -69660,14 +70188,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -78398,14 +78926,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -84676,14 +85204,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -87665,14 +88193,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -91835,14 +92363,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -95872,14 +96400,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -98541,14 +99069,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -100408,14 +100936,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -101408,14 +101936,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -102137,14 +102665,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       }
@@ -102229,15 +102757,234 @@
           ]
         },
         "metrics": {
-          "mergedPrs": 268,
-          "lines": 240230,
-          "reviewComments": 1043,
+          "mergedPrs": 274,
+          "lines": 384728,
+          "reviewComments": 1060,
           "ratedPrs": 49,
           "averageScore": 3.01,
           "poorPrs": 2,
           "excellentPrs": 6
         },
         "prs": [
+          {
+            "id": 1456,
+            "title": "[fix] Fix DeepSeek V4.1 Inductor fullgraph compilation with CP and forced MoE load balancing",
+            "author": "hitwdy",
+            "mergedAt": "2026-12-03T17:47:42+08:00",
+            "lines": 133,
+            "reviews": 5,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "zzyyjj012",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1456",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "experiments/torchao-npu/tests/unit_tests/quantized_modules/deepseek_v4_1/test_attention_metadata.py:6",
+                "body": "当前PR改动代码超过1k行，建议拆分PR后合入。 问题编号：R1456-001 <!-- pilot-issue:853:1 --> <!-- pilot-review:7444eed732864dbabb9331cfd64c1b16:93056a648c013eacaf43aeea --> 审查版本：`f1cffd24656ea89ce574bcb0b2f6a0276fdd9cc3`",
+                "createdAt": "2026-12-02T15:10:44+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/models/deepseek_v4/metadata.py:186",
+                "body": "实际位置是 experiments/torchao-npu/torchao_npu/quantized_modules/deepseek_v4_1/attention_metadata.py:121/134/200-209 与 .../deepseek_v4_1/sparse_attention.py:100/226-231（不在本次 diff 内）。这行让 ratio<=0 也生成零长度 `KernelFrame`、ratio==1 的 residual 从 None 变成全零，但量化 backend 仍按 `cmp_k is None` 判断：ratio=0 层训练第一个 block 就会因 `cmp_k` 非 None 且 `aux_loss is None` 抛 `ValueError`；ratio=1 在 A5 上会把全零 `cmp_residual_k(v)` 传给 SMLA/SLIKG，重新触发本 PR 要修的 EZ0037。建议同步修改 torchao 量化路径：用 `ratio > 0`/`_IS_A5` 生成 options，kernel 边界复用 `_kernel_cmp_operands`（ratio==0 时 1-token 占位、indices=None）。 级别：严重(S1) 问题编号：R1456-002 <!-- pilot-issue:853:2 --> <!-- pilot-review:3be38b3421904f7f99243cd6bbd2c4a8:a09dc21c346b3dcb134b63cb --> 审查版本：`f1cffd24656ea89ce574bcb0b2f6a0276fdd9cc3`",
+                "createdAt": "2026-12-02T15:27:28+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/models/deepseek_v4/cp_collectives.py:42",
+                "body": "按仓库 `.pre-commit-config.yaml` 参数实际执行 ruff 0.14.14：本行 `# noqa: BLE001` 是 RUF100（BLE001 规则未启用，应删掉 noqa）；`parallelize.py:74` 的 `# noqa: S102` 同理；`context_parallel.py` import 块触发 I001，且 `cp_collectives.py` 与 `override/deepseek_v4/sparse_attn/ascendc.py` 会被 `ruff format` 改写。仓库 AGENTS 要求完整 pre-commit 通过，提交前请修复并重新格式化。 问题编号：R1456-003 <!-- pilot-issue:853:3 --> <!-- pilot-review:3be38b3421904f7f99243cd6bbd2c4a8:a52dc53d6bed97b874c9e1b3 --> 审查版本：`f1cffd24656ea89ce574bcb0b2f6a0276fdd9cc3`",
+                "createdAt": "2026-12-02T15:27:30+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "experiments/torchao-npu/tests/unit_tests/quantized_modules/deepseek_v4_1/test_attention_metadata.py:87",
+                "body": "一般(S2): 【文档同步】需要补充或更新文档。 本 PR 的文档同步要求： 本 PR 把 CP 侧的 `cmp_k`/`idx_k` 从“converter 声明 `S(1) -> R` 的声明式 all-gather”改成“converter 两侧都声明 R，由 `CPAttention`/`CPIndexer` 在 wrapper 内用 `all_gather_along_dim` 手动 gather”。未改动的 `docs/feature_guides/deepseek_v4_tnd.md` 仍在描述旧机制，属于被本 PR 失效的既有文档；同时新的“空压缩几何的 `cmp_k` 是零长度张量、ratio=1 residual 全零、A5 在 kernel 边界用 1-token 占位”不变量值得补一句。 1. `docs/feature_guides/deepseek_v4_tnd.md:139`：把“CP 下由 converter 声明 `S(1) -> R` 的 all-gather”改为“converter 将 `in_src/in_dst` 都声明为 R，`CPAttention`/`CPIndexer` 用 `all_gather_along_dim`（先转置到 dim 0）完成整行 gather”。 2. `docs/feature_guides/deepseek_v4_tnd.md:48`：同步流程图里的同一句 `S(1) -> R 声明式 all-gather` 描述。 3. `docs/feature_guides/deepseek_v4_tnd.md:161`：补充说明窗口层（ratio=0）现在携带零长度 `cmp_k` frame，A5 fused kernel 在调用边界用 1-token 占位、`cmp_sparse_indices=None`。 问题编号：R1456-004 <!-- pilot-issue:853:4 --> <!-- pilot-review:3be38b3421904f7f99243cd6bbd2c4a8:4857b51b443de24773ce79ef --> 审查版本：`f1cffd24656ea89ce574bcb0b2f6a0276fdd9cc3`",
+                "createdAt": "2026-12-02T15:27:31+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/models/deepseek_v4/metadata.py:39",
+                "body": "一般(S2): 【文档同步】需要补充或更新文档。 本 PR 的文档同步要求： 本区间移除了 `FlattenMetadata` / `WindowMetadata` 上的 `send_split` / `recv_split` 属性，只保留 `send_counts` / `recv_counts` 张量字段（`torchtitan_npu/models/deepseek_v4/metadata.py:52-53`、`77-78`），但两份已有文档仍按旧属性名描述；读者按文档访问会得到 `AttributeError`。按 `docs/AGENTS.md`，功能/开发者文档应描述当前已实现事实。 1. `docs/feature_guides/deepseek_v4_tnd.md:73`：把 `send_index` / `send_split` / `recv_split` 更新为 `send_index` / `send_counts` / `recv_counts`。 2. `docs/developer_guides/context_parallel.md:76`：把 `send_split` / `recv_split` 更新为 `send_counts` / `recv_counts`，并说明它们是 CPU 张量、在 collective 调用处用 `.tolist()` 转成分段列表。 问题编号：R1456-005 <!-- pilot-issue:853:5 --> <!-- pilot-review:68b41a84ce6846bcad05d5ce18aa4237:2537ec36343f78b1fff11a51 --> 审查版本：`49a8b22700ec8bfd33d89f9a3a93138eeef4bbf0`",
+                "createdAt": "2026-12-03T16:06:25+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1425,
+            "title": "[feat] Implement suspend preemption on the 040 branch.",
+            "author": "zhangguoguang",
+            "mergedAt": "2026-12-03T11:45:54+08:00",
+            "lines": 1731,
+            "reviews": 7,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "",
+            "nonstandardReason": "",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1425",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": ".ci/test_torchft_preemption_patch.sh:2",
+                "body": "当前PR改动代码超过1k行，建议拆分PR后合入。 问题编号：R1425-001 <!-- pilot-issue:822:1 --> <!-- pilot-review:4a8f1e9203ab429a9a4b990853684d35:71d1b17d3dc82eeae916e023 --> 审查版本：`7b65daa03c28e65d114daa513217a331650c12cd`",
+                "createdAt": "2026-11-30T11:13:34+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": ".ci/test_torchft_preemption_patch.sh:2",
+                "body": "**缺少精度验证结果** 本 PR 修改了可能影响数值结果的代码路径，但 PR 描述中没有看到精度验证结果及精度是否正常的说明。 请参考 [精度对齐开发指南](../blob/master/docs/developer_guides/numerical_alignment.md) 完成精度验证， 并将验证结果（对齐目标、指标数值、是否满足阈值）写入 PR 描述。 问题编号：R1425-002 <!-- pilot-issue:822:2 --> <!-- pilot-review:838a8c5e360f4b098e4197734b942af5:091c421858fee378b080d15a --> 审查版本：`7b65daa03c28e65d114daa513217a331650c12cd`",
+                "createdAt": "2026-11-30T11:29:08+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "pyproject.toml:32",
+                "body": "一般(S2): 问题：新增 launcher 单测会 `import psutil`（stop_local/live_workers/drain_local/launch），但 psutil 只声明在 `torchft` 可选 extra 里，仓内 UT 安装链路不会安装它：`.ci/unit_test.sh` 用 `--no-deps` 装 `torchft==0.2.0`，再 `pip install --no-deps -e .`，都不带 extras，`requirements-dev.txt` 也没有 psutil，torchft 0.2.0 自身也不依赖 psutil。 后果：UT 镜像若未预装 psutil，`test_stop_local_leaves_another_launch_running`、`test_supervise_retries_release_for_registered_instance` 和两个 `test_launcher_*` 会直接 `ModuleNotFoundError`，新增能力失去 CPU 回归。 建议：在 `.ci/unit_test.sh` 的 torchft 安装行追加 `'psutil'`，或把 psutil 固定进 `requirements-dev.txt`，让测试依赖来自声明而不是基础镜像。 问题编号：R1425-003 <!-- pilot-issue:822:3 --> <!-- pilot-review:838a8c5e360f4b098e4197734b942af5:e432a9d5b0fb87a8eb280722 --> 审查版本：`7b65daa03c28e65d114daa513217a331650c12cd`",
+                "createdAt": "2026-11-30T11:29:10+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/patches/torchft/torchft-0.2.0-lighthouse-preemption.patch:264",
+                "body": "`Phase::Preparing` 这里有个容错隐患：`L264-267` 把「incumbent 还在跑本步、心跳新鲜只是还没进 quorum」和「incumbent 进程已经崩了、心跳超时」混在一起直接 `return false`，导致 `_quorum_tick` 一直跳过 `quorum_compute` 直到 `TORCHFT_PREEMPT_TIMEOUT_SECONDS`（默认 600s）才取消。而训练侧默认 `quorum_timeout_seconds = 60`，只要有副本在 `Preparing` 窗口意外退出，幸存副本在 60s 时就会先因 quorum 超时崩掉，配了 `min_replica_size = 1` 也降级不下去（而且有新实例加入时下面 `participants.len() != lease.incumbents.len()` 也会被这个 `return false` 挡住 600s）。建议在 `Preparing` 里先判断是否有任一 incumbent 心跳过期或出现非 incumbent 成员，命中就立刻置 `Phase::Cancelled` 并 `return true`。不过改补丁会影响已发布的 `0.2.0+preempt.1` 预编译 wheel 且和 `master` 分叉，如果本 PR 想先严格对齐 `master` / wheel，也可以开 follow-up PR 同步修两边并重打 wheel。",
+                "createdAt": "2026-11-30T20:25:48+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".ci/test_torchft_preemption_patch.sh:23",
+                "body": "这段缺 `cargo` 时的兜底安装有两个小问题：一是直接装进了 `$HOME/.cargo` / `$HOME/.rustup`，如果在开发机本地跑脚本会静默改 `$HOME` 且不会被上面的 `trap` 清理，建议自动安装时把 `CARGO_HOME=\"$work/cargo\"` 和 `RUSTUP_HOME=\"$work/rustup\"` 限定在临时目录里；二是下面 `torchft-0.2.0.tar.gz` 都做了严格的 sha256 校验，但这里在线拉无校验的 `sh.rustup.rs` + 浮动 `stable` 工具链 + 每次 `apt-get install`，长期容易受外网或 Rust 新版波动影响，建议至少锁一下 Rust 工具链版本，后续把 `cargo`/`protoc`/`libprotobuf-dev` 固化进 CI 基础镜像。另外顺便提醒下，当前 PR 带 `stat/needs-squash`（含 4 个重复的 CI 调试 commit），合入前记得 squash 成单提交。",
+                "createdAt": "2026-11-30T20:25:50+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/torchtitan/experiments/torchft/preempt.py:167",
+                "body": "`L167-176` 这几处用户输入/环境校验（`state[\"layout\"][slot][node]` 找不到、`ASCEND_RT_VISIBLE_DEVICES` / `TORCHFT_PREEMPT_TOKEN` 没配、`fcntl.flock` 重复启动抢锁）目前都是直接抛裸 `KeyError` 或 `BlockingIOError`，排查起来不太友好。建议参考上面 `worker_directory` 包装成带提示信息的 `ValueError`；顺手在 `test_native_preempt.py` 里把 `enable_preemption=True` 搭配 `min_replica_size == group_size` 和 `TT_PREEMPT_SLOT` 不匹配这两个校验分支也补一下单测。",
+                "createdAt": "2026-11-30T20:25:51+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "mystri",
+                "path": ".ci/test_torchft_preemption_patch.sh:1",
+                "body": "不适合在torchtitan-npu验证rust patch，移除对.gitcode 的修改以及该测试",
+                "createdAt": "2026-12-01T17:04:11+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1459,
+            "title": "[test] Verify hosted CI on 0.3.0",
+            "author": "mystri",
+            "mergedAt": "2026-12-03T10:33:33+08:00",
+            "lines": 122,
+            "reviews": 0,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "zhaowei1936",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1459",
+            "detail": []
+          },
+          {
+            "id": 1409,
+            "title": "[feat] support DeepSeek V4 GraphTrainer document CP",
+            "author": "wanlinan",
+            "mergedAt": "2026-12-03T09:39:50+08:00",
+            "lines": 868,
+            "reviews": 4,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "little13king",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1409",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/integration_tests/deepseek_cp.py:5",
+                "body": "**缺少精度验证结果** 本 PR 修改了可能影响数值结果的代码路径，但 PR 描述中没有看到精度验证结果及精度是否正常的说明。 请参考 [精度对齐开发指南](../blob/master/docs/developer_guides/numerical_alignment.md) 完成精度验证， 并将验证结果（对齐目标、指标数值、是否满足阈值）写入 PR 描述。 问题编号：R1409-001 <!-- pilot-issue:806:1 --> <!-- pilot-review:31bcdd9494e34a72adce80ac03e8cf26:9a3d862f37b8bb61a48ad474 --> 审查版本：`03d4f5745ef7a6f3af9380f32e82ec8786768724`",
+                "createdAt": "2026-11-28T15:55:59+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/integration_tests/deepseek_cp.py:24",
+                "body": "一般(S2): 【文档同步】需要补充或更新文档。 本 PR 的文档同步要求： PR 移除了 GraphTrainer 对 CP 的禁止并新增 graph CP 集成用例，但现有功能文档仍把该组合写成不支持，属于支持范围与实现冲突，未同步会误导使用者。 1. `docs/feature_guides/deepseek_v4_graph_trainer.md:68`：把「Context Parallel | 不支持（DSV4 稀疏注意力编译路径未适配 CP）」改为当前真实范围——V4 GraphTrainer 支持逐文档 CP（TP=PP=1、连续切分布局），V4.1 GraphTrainer 仍不支持。 2. `docs/feature_guides/deepseek_v4_graph_trainer.md:38`：补充 cp>1 时模型配置改为 `GraphTrainerV4DocumentCPModel.Config`，compile 使用 `enable_passes=False`、`memory_policy=\"none\"`。 3. `docs/feature_guides/context_parallel.md:34`：更新 `deepseek_cp` 套件说明，加入 `dsv4_graph_cp2_chunk`、`dsv4_graph_cp2_chunk_ga2`（2 卡、3 步）和 `dsv4_graph_cp1_native_ga2`（1 卡、3 步），并说明它们 `check_loss=False`。 问题编号：R1409-002 <!-- pilot-issue:806:2 --> <!-- pilot-review:31bcdd9494e34a72adce80ac03e8cf26:41cfd4f2cf1d71d1d3f135d6 --> 审查版本：`03d4f5745ef7a6f3af9380f32e82ec8786768724`",
+                "createdAt": "2026-11-28T15:56:02+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/extensions/torchtitan/experiments/graph_trainer/test_context_parallel.py:19",
+                "body": "一般(S2): 【文档同步】需要补充或更新文档。 本 PR 的文档同步要求： 本次增量通过 `GraphTrainerV4DocumentCPModel._cp_shard` 把交换 split 改为运行时形状，正式支持 V4 GraphTrainer 逐文档 CP；但 `docs/feature_guides/deepseek_v4_graph_trainer.md` 支持矩阵仍写“Context Parallel 不支持”，`docs/feature_guides/context_parallel.md` 的双卡集成用例说明也未提 graph CP，与实现冲突，会误导用户。 1. `docs/feature_guides/deepseek_v4_graph_trainer.md:68`：把“Context Parallel | 不支持（DSV4 稀疏注意力编译路径未适配 CP）”改为当前真实范围——V4 GraphTrainer 支持逐文档 CP（TP=PP=1、连续切分布局），V4.1 GraphTrainer 仍不支持。 2. `docs/feature_guides/deepseek_v4_graph_trainer.md:38`：补充 cp>1 时模型配置改用 `GraphTrainerV4DocumentCPModel.Config`，compile 使用 `enable_passes=False`、`memory_policy=\"none\"`，并说明交换 split 为运行时形状、图可跨文档布局复用。 3. `docs/feature_guides/context_parallel.md:34`：更新 `deepseek_cp` 套件说明，加入 graph CP 用例 `dsv4_graph_cp2_chunk`、`dsv4_graph_cp2_chunk_ga2`（2 卡、3 步）和 `dsv4_graph_cp1_native_ga2`（1 卡、3 步），并说明它们 `check_loss=False`。 问题编号：R1409-003 <!-- pilot-issue:806:3 --> <!-- pilot-review:a44aef7ca55a409ab5a73b1ca71e5a46:e09d894f8f4e384464502ba0 --> 审查版本：`3662cc3bf54bbbf11ebafe70527b073b63af84ee`",
+                "createdAt": "2026-11-30T14:51:43+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "docs/assets/deepseek_v4_graph_trainer_cp_accuracy.json:2",
+                "body": "当前PR改动代码超过1k行，建议拆分PR后合入。 问题编号：R1409-004 <!-- pilot-issue:806:4 --> <!-- pilot-review:82a64595f7e94c2ba94b1cafef309ac4:01833f29ad04411f244233a0 --> 审查版本：`2874c5293b7a5edca86c4147dc9480086bce7ab5`",
+                "createdAt": "2026-12-01T11:29:42+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1457,
+            "title": "[refactor] 为 0.4.0 切换到 master 保留双分支历史",
+            "author": "mystri",
+            "mergedAt": "2026-12-03T09:26:27+08:00",
+            "lines": 141640,
+            "reviews": 1,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "zhaowei1936",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1457",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": ".agents/AGENTS.md:6",
+                "body": "当前PR改动代码超过1k行，建议拆分PR后合入。 问题编号：R1457-001 <!-- pilot-issue:854:1 --> <!-- pilot-review:51c919e681f74ffc95fdd9a6ad2ba0b6:b2b20edd5ed3a661d0b23184 --> 审查版本：`049638ff1583830eceafd232d2bb749a5dbf0afc`",
+                "createdAt": "2026-12-02T19:56:50+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1463,
+            "title": "[ci] 为 x86 UT 选择新版 Redis 缓存镜像标签",
+            "author": "mystri",
+            "mergedAt": "2026-12-03T09:03:50+08:00",
+            "lines": 4,
+            "reviews": 0,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "songchangxia",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1463",
+            "detail": []
+          },
           {
             "id": 1433,
             "title": "[ci] Run native TorchTitan 0.4.0 recipes with prepared test dependencies",
@@ -114378,12 +115125,12 @@
             "rated_prs": 4,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 435,
+            "review_comments": 438,
             "scored_prs": 28,
             "scored_poor": 1,
             "scored_excellent": 0,
             "nonstandard_prs": 43,
-            "review_prs": 114
+            "review_prs": 115
           },
           {
             "name": "Messi8",
@@ -114393,12 +115140,12 @@
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 233,
+            "review_comments": 246,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
             "nonstandard_prs": 0,
-            "review_prs": 102
+            "review_prs": 106
           },
           {
             "name": "lrwei0709",
@@ -114427,14 +115174,14 @@
             "scored_prs": 6,
             "scored_poor": 0,
             "scored_excellent": 2,
-            "nonstandard_prs": 22,
+            "nonstandard_prs": 24,
             "review_prs": 16
           },
           {
             "name": "hitwdy",
-            "submit_prs": 22,
-            "submit_lines": 47424,
-            "received_reviews": 102,
+            "submit_prs": 23,
+            "submit_lines": 47557,
+            "received_reviews": 107,
             "rated_prs": 6,
             "poor_prs": 0,
             "excellent_prs": 1,
@@ -114472,23 +115219,23 @@
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
-            "nonstandard_prs": 38,
+            "nonstandard_prs": 39,
             "review_prs": 23
           },
           {
             "name": "mystri",
-            "submit_prs": 24,
-            "submit_lines": 16740,
-            "received_reviews": 41,
+            "submit_prs": 27,
+            "submit_lines": 158506,
+            "received_reviews": 42,
             "rated_prs": 4,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 23,
+            "review_comments": 24,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
             "nonstandard_prs": 0,
-            "review_prs": 9
+            "review_prs": 10
           },
           {
             "name": "wanghui0",
@@ -114596,6 +115343,21 @@
             "review_prs": 5
           },
           {
+            "name": "zhangguoguang",
+            "submit_prs": 8,
+            "submit_lines": 4744,
+            "received_reviews": 22,
+            "rated_prs": 1,
+            "poor_prs": 0,
+            "excellent_prs": 0,
+            "review_comments": 0,
+            "scored_prs": 0,
+            "scored_poor": 0,
+            "scored_excellent": 0,
+            "nonstandard_prs": 0,
+            "review_prs": 0
+          },
+          {
             "name": "YueGuoDora",
             "submit_prs": 5,
             "submit_lines": 2395,
@@ -114616,21 +115378,6 @@
             "submit_lines": 5257,
             "received_reviews": 33,
             "rated_prs": 0,
-            "poor_prs": 0,
-            "excellent_prs": 0,
-            "review_comments": 0,
-            "scored_prs": 0,
-            "scored_poor": 0,
-            "scored_excellent": 0,
-            "nonstandard_prs": 0,
-            "review_prs": 0
-          },
-          {
-            "name": "zhangguoguang",
-            "submit_prs": 7,
-            "submit_lines": 3013,
-            "received_reviews": 15,
-            "rated_prs": 1,
             "poor_prs": 0,
             "excellent_prs": 0,
             "review_comments": 0,
@@ -114926,6 +115673,21 @@
             "review_prs": 0
           },
           {
+            "name": "wanlinan",
+            "submit_prs": 2,
+            "submit_lines": 4060,
+            "received_reviews": 20,
+            "rated_prs": 0,
+            "poor_prs": 0,
+            "excellent_prs": 0,
+            "review_comments": 0,
+            "scored_prs": 0,
+            "scored_poor": 0,
+            "scored_excellent": 0,
+            "nonstandard_prs": 0,
+            "review_prs": 0
+          },
+          {
             "name": "liuyuanchen1",
             "submit_prs": 2,
             "submit_lines": 461,
@@ -115005,21 +115767,6 @@
             "submit_prs": 1,
             "submit_lines": 3204,
             "received_reviews": 34,
-            "rated_prs": 0,
-            "poor_prs": 0,
-            "excellent_prs": 0,
-            "review_comments": 0,
-            "scored_prs": 0,
-            "scored_poor": 0,
-            "scored_excellent": 0,
-            "nonstandard_prs": 0,
-            "review_prs": 0
-          },
-          {
-            "name": "wanlinan",
-            "submit_prs": 1,
-            "submit_lines": 3192,
-            "received_reviews": 16,
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
@@ -115256,6 +116003,36 @@
             "review_prs": 1
           },
           {
+            "name": "little13king",
+            "submit_prs": 0,
+            "submit_lines": 0,
+            "received_reviews": 0,
+            "rated_prs": 0,
+            "poor_prs": 0,
+            "excellent_prs": 0,
+            "review_comments": 0,
+            "scored_prs": 0,
+            "scored_poor": 0,
+            "scored_excellent": 0,
+            "nonstandard_prs": 1,
+            "review_prs": 0
+          },
+          {
+            "name": "songchangxia",
+            "submit_prs": 0,
+            "submit_lines": 0,
+            "received_reviews": 0,
+            "rated_prs": 0,
+            "poor_prs": 0,
+            "excellent_prs": 0,
+            "review_comments": 0,
+            "scored_prs": 0,
+            "scored_poor": 0,
+            "scored_excellent": 0,
+            "nonstandard_prs": 1,
+            "review_prs": 0
+          },
+          {
             "name": "tanghaoran7",
             "submit_prs": 0,
             "submit_lines": 0,
@@ -115302,14 +116079,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -132351,14 +133128,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -142556,14 +143333,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -145631,14 +146408,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       }
@@ -145723,15 +146500,234 @@
           ]
         },
         "metrics": {
-          "mergedPrs": 578,
-          "lines": 923466,
-          "reviewComments": 2366,
+          "mergedPrs": 584,
+          "lines": 1067964,
+          "reviewComments": 2383,
           "ratedPrs": 234,
           "averageScore": 3.0,
           "poorPrs": 23,
           "excellentPrs": 30
         },
         "prs": [
+          {
+            "id": 1456,
+            "title": "[fix] Fix DeepSeek V4.1 Inductor fullgraph compilation with CP and forced MoE load balancing",
+            "author": "hitwdy",
+            "mergedAt": "2026-12-03T17:47:42+08:00",
+            "lines": 133,
+            "reviews": 5,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "zzyyjj012",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1456",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "experiments/torchao-npu/tests/unit_tests/quantized_modules/deepseek_v4_1/test_attention_metadata.py:6",
+                "body": "当前PR改动代码超过1k行，建议拆分PR后合入。 问题编号：R1456-001 <!-- pilot-issue:853:1 --> <!-- pilot-review:7444eed732864dbabb9331cfd64c1b16:93056a648c013eacaf43aeea --> 审查版本：`f1cffd24656ea89ce574bcb0b2f6a0276fdd9cc3`",
+                "createdAt": "2026-12-02T15:10:44+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/models/deepseek_v4/metadata.py:186",
+                "body": "实际位置是 experiments/torchao-npu/torchao_npu/quantized_modules/deepseek_v4_1/attention_metadata.py:121/134/200-209 与 .../deepseek_v4_1/sparse_attention.py:100/226-231（不在本次 diff 内）。这行让 ratio<=0 也生成零长度 `KernelFrame`、ratio==1 的 residual 从 None 变成全零，但量化 backend 仍按 `cmp_k is None` 判断：ratio=0 层训练第一个 block 就会因 `cmp_k` 非 None 且 `aux_loss is None` 抛 `ValueError`；ratio=1 在 A5 上会把全零 `cmp_residual_k(v)` 传给 SMLA/SLIKG，重新触发本 PR 要修的 EZ0037。建议同步修改 torchao 量化路径：用 `ratio > 0`/`_IS_A5` 生成 options，kernel 边界复用 `_kernel_cmp_operands`（ratio==0 时 1-token 占位、indices=None）。 级别：严重(S1) 问题编号：R1456-002 <!-- pilot-issue:853:2 --> <!-- pilot-review:3be38b3421904f7f99243cd6bbd2c4a8:a09dc21c346b3dcb134b63cb --> 审查版本：`f1cffd24656ea89ce574bcb0b2f6a0276fdd9cc3`",
+                "createdAt": "2026-12-02T15:27:28+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/models/deepseek_v4/cp_collectives.py:42",
+                "body": "按仓库 `.pre-commit-config.yaml` 参数实际执行 ruff 0.14.14：本行 `# noqa: BLE001` 是 RUF100（BLE001 规则未启用，应删掉 noqa）；`parallelize.py:74` 的 `# noqa: S102` 同理；`context_parallel.py` import 块触发 I001，且 `cp_collectives.py` 与 `override/deepseek_v4/sparse_attn/ascendc.py` 会被 `ruff format` 改写。仓库 AGENTS 要求完整 pre-commit 通过，提交前请修复并重新格式化。 问题编号：R1456-003 <!-- pilot-issue:853:3 --> <!-- pilot-review:3be38b3421904f7f99243cd6bbd2c4a8:a52dc53d6bed97b874c9e1b3 --> 审查版本：`f1cffd24656ea89ce574bcb0b2f6a0276fdd9cc3`",
+                "createdAt": "2026-12-02T15:27:30+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "experiments/torchao-npu/tests/unit_tests/quantized_modules/deepseek_v4_1/test_attention_metadata.py:87",
+                "body": "一般(S2): 【文档同步】需要补充或更新文档。 本 PR 的文档同步要求： 本 PR 把 CP 侧的 `cmp_k`/`idx_k` 从“converter 声明 `S(1) -> R` 的声明式 all-gather”改成“converter 两侧都声明 R，由 `CPAttention`/`CPIndexer` 在 wrapper 内用 `all_gather_along_dim` 手动 gather”。未改动的 `docs/feature_guides/deepseek_v4_tnd.md` 仍在描述旧机制，属于被本 PR 失效的既有文档；同时新的“空压缩几何的 `cmp_k` 是零长度张量、ratio=1 residual 全零、A5 在 kernel 边界用 1-token 占位”不变量值得补一句。 1. `docs/feature_guides/deepseek_v4_tnd.md:139`：把“CP 下由 converter 声明 `S(1) -> R` 的 all-gather”改为“converter 将 `in_src/in_dst` 都声明为 R，`CPAttention`/`CPIndexer` 用 `all_gather_along_dim`（先转置到 dim 0）完成整行 gather”。 2. `docs/feature_guides/deepseek_v4_tnd.md:48`：同步流程图里的同一句 `S(1) -> R 声明式 all-gather` 描述。 3. `docs/feature_guides/deepseek_v4_tnd.md:161`：补充说明窗口层（ratio=0）现在携带零长度 `cmp_k` frame，A5 fused kernel 在调用边界用 1-token 占位、`cmp_sparse_indices=None`。 问题编号：R1456-004 <!-- pilot-issue:853:4 --> <!-- pilot-review:3be38b3421904f7f99243cd6bbd2c4a8:4857b51b443de24773ce79ef --> 审查版本：`f1cffd24656ea89ce574bcb0b2f6a0276fdd9cc3`",
+                "createdAt": "2026-12-02T15:27:31+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/models/deepseek_v4/metadata.py:39",
+                "body": "一般(S2): 【文档同步】需要补充或更新文档。 本 PR 的文档同步要求： 本区间移除了 `FlattenMetadata` / `WindowMetadata` 上的 `send_split` / `recv_split` 属性，只保留 `send_counts` / `recv_counts` 张量字段（`torchtitan_npu/models/deepseek_v4/metadata.py:52-53`、`77-78`），但两份已有文档仍按旧属性名描述；读者按文档访问会得到 `AttributeError`。按 `docs/AGENTS.md`，功能/开发者文档应描述当前已实现事实。 1. `docs/feature_guides/deepseek_v4_tnd.md:73`：把 `send_index` / `send_split` / `recv_split` 更新为 `send_index` / `send_counts` / `recv_counts`。 2. `docs/developer_guides/context_parallel.md:76`：把 `send_split` / `recv_split` 更新为 `send_counts` / `recv_counts`，并说明它们是 CPU 张量、在 collective 调用处用 `.tolist()` 转成分段列表。 问题编号：R1456-005 <!-- pilot-issue:853:5 --> <!-- pilot-review:68b41a84ce6846bcad05d5ce18aa4237:2537ec36343f78b1fff11a51 --> 审查版本：`49a8b22700ec8bfd33d89f9a3a93138eeef4bbf0`",
+                "createdAt": "2026-12-03T16:06:25+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1425,
+            "title": "[feat] Implement suspend preemption on the 040 branch.",
+            "author": "zhangguoguang",
+            "mergedAt": "2026-12-03T11:45:54+08:00",
+            "lines": 1731,
+            "reviews": 7,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "",
+            "nonstandardReason": "",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1425",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": ".ci/test_torchft_preemption_patch.sh:2",
+                "body": "当前PR改动代码超过1k行，建议拆分PR后合入。 问题编号：R1425-001 <!-- pilot-issue:822:1 --> <!-- pilot-review:4a8f1e9203ab429a9a4b990853684d35:71d1b17d3dc82eeae916e023 --> 审查版本：`7b65daa03c28e65d114daa513217a331650c12cd`",
+                "createdAt": "2026-11-30T11:13:34+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": ".ci/test_torchft_preemption_patch.sh:2",
+                "body": "**缺少精度验证结果** 本 PR 修改了可能影响数值结果的代码路径，但 PR 描述中没有看到精度验证结果及精度是否正常的说明。 请参考 [精度对齐开发指南](../blob/master/docs/developer_guides/numerical_alignment.md) 完成精度验证， 并将验证结果（对齐目标、指标数值、是否满足阈值）写入 PR 描述。 问题编号：R1425-002 <!-- pilot-issue:822:2 --> <!-- pilot-review:838a8c5e360f4b098e4197734b942af5:091c421858fee378b080d15a --> 审查版本：`7b65daa03c28e65d114daa513217a331650c12cd`",
+                "createdAt": "2026-11-30T11:29:08+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "pyproject.toml:32",
+                "body": "一般(S2): 问题：新增 launcher 单测会 `import psutil`（stop_local/live_workers/drain_local/launch），但 psutil 只声明在 `torchft` 可选 extra 里，仓内 UT 安装链路不会安装它：`.ci/unit_test.sh` 用 `--no-deps` 装 `torchft==0.2.0`，再 `pip install --no-deps -e .`，都不带 extras，`requirements-dev.txt` 也没有 psutil，torchft 0.2.0 自身也不依赖 psutil。 后果：UT 镜像若未预装 psutil，`test_stop_local_leaves_another_launch_running`、`test_supervise_retries_release_for_registered_instance` 和两个 `test_launcher_*` 会直接 `ModuleNotFoundError`，新增能力失去 CPU 回归。 建议：在 `.ci/unit_test.sh` 的 torchft 安装行追加 `'psutil'`，或把 psutil 固定进 `requirements-dev.txt`，让测试依赖来自声明而不是基础镜像。 问题编号：R1425-003 <!-- pilot-issue:822:3 --> <!-- pilot-review:838a8c5e360f4b098e4197734b942af5:e432a9d5b0fb87a8eb280722 --> 审查版本：`7b65daa03c28e65d114daa513217a331650c12cd`",
+                "createdAt": "2026-11-30T11:29:10+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/patches/torchft/torchft-0.2.0-lighthouse-preemption.patch:264",
+                "body": "`Phase::Preparing` 这里有个容错隐患：`L264-267` 把「incumbent 还在跑本步、心跳新鲜只是还没进 quorum」和「incumbent 进程已经崩了、心跳超时」混在一起直接 `return false`，导致 `_quorum_tick` 一直跳过 `quorum_compute` 直到 `TORCHFT_PREEMPT_TIMEOUT_SECONDS`（默认 600s）才取消。而训练侧默认 `quorum_timeout_seconds = 60`，只要有副本在 `Preparing` 窗口意外退出，幸存副本在 60s 时就会先因 quorum 超时崩掉，配了 `min_replica_size = 1` 也降级不下去（而且有新实例加入时下面 `participants.len() != lease.incumbents.len()` 也会被这个 `return false` 挡住 600s）。建议在 `Preparing` 里先判断是否有任一 incumbent 心跳过期或出现非 incumbent 成员，命中就立刻置 `Phase::Cancelled` 并 `return true`。不过改补丁会影响已发布的 `0.2.0+preempt.1` 预编译 wheel 且和 `master` 分叉，如果本 PR 想先严格对齐 `master` / wheel，也可以开 follow-up PR 同步修两边并重打 wheel。",
+                "createdAt": "2026-11-30T20:25:48+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".ci/test_torchft_preemption_patch.sh:23",
+                "body": "这段缺 `cargo` 时的兜底安装有两个小问题：一是直接装进了 `$HOME/.cargo` / `$HOME/.rustup`，如果在开发机本地跑脚本会静默改 `$HOME` 且不会被上面的 `trap` 清理，建议自动安装时把 `CARGO_HOME=\"$work/cargo\"` 和 `RUSTUP_HOME=\"$work/rustup\"` 限定在临时目录里；二是下面 `torchft-0.2.0.tar.gz` 都做了严格的 sha256 校验，但这里在线拉无校验的 `sh.rustup.rs` + 浮动 `stable` 工具链 + 每次 `apt-get install`，长期容易受外网或 Rust 新版波动影响，建议至少锁一下 Rust 工具链版本，后续把 `cargo`/`protoc`/`libprotobuf-dev` 固化进 CI 基础镜像。另外顺便提醒下，当前 PR 带 `stat/needs-squash`（含 4 个重复的 CI 调试 commit），合入前记得 squash 成单提交。",
+                "createdAt": "2026-11-30T20:25:50+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/torchtitan/experiments/torchft/preempt.py:167",
+                "body": "`L167-176` 这几处用户输入/环境校验（`state[\"layout\"][slot][node]` 找不到、`ASCEND_RT_VISIBLE_DEVICES` / `TORCHFT_PREEMPT_TOKEN` 没配、`fcntl.flock` 重复启动抢锁）目前都是直接抛裸 `KeyError` 或 `BlockingIOError`，排查起来不太友好。建议参考上面 `worker_directory` 包装成带提示信息的 `ValueError`；顺手在 `test_native_preempt.py` 里把 `enable_preemption=True` 搭配 `min_replica_size == group_size` 和 `TT_PREEMPT_SLOT` 不匹配这两个校验分支也补一下单测。",
+                "createdAt": "2026-11-30T20:25:51+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "mystri",
+                "path": ".ci/test_torchft_preemption_patch.sh:1",
+                "body": "不适合在torchtitan-npu验证rust patch，移除对.gitcode 的修改以及该测试",
+                "createdAt": "2026-12-01T17:04:11+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1459,
+            "title": "[test] Verify hosted CI on 0.3.0",
+            "author": "mystri",
+            "mergedAt": "2026-12-03T10:33:33+08:00",
+            "lines": 122,
+            "reviews": 0,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "zhaowei1936",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1459",
+            "detail": []
+          },
+          {
+            "id": 1409,
+            "title": "[feat] support DeepSeek V4 GraphTrainer document CP",
+            "author": "wanlinan",
+            "mergedAt": "2026-12-03T09:39:50+08:00",
+            "lines": 868,
+            "reviews": 4,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "little13king",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1409",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/integration_tests/deepseek_cp.py:5",
+                "body": "**缺少精度验证结果** 本 PR 修改了可能影响数值结果的代码路径，但 PR 描述中没有看到精度验证结果及精度是否正常的说明。 请参考 [精度对齐开发指南](../blob/master/docs/developer_guides/numerical_alignment.md) 完成精度验证， 并将验证结果（对齐目标、指标数值、是否满足阈值）写入 PR 描述。 问题编号：R1409-001 <!-- pilot-issue:806:1 --> <!-- pilot-review:31bcdd9494e34a72adce80ac03e8cf26:9a3d862f37b8bb61a48ad474 --> 审查版本：`03d4f5745ef7a6f3af9380f32e82ec8786768724`",
+                "createdAt": "2026-11-28T15:55:59+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/integration_tests/deepseek_cp.py:24",
+                "body": "一般(S2): 【文档同步】需要补充或更新文档。 本 PR 的文档同步要求： PR 移除了 GraphTrainer 对 CP 的禁止并新增 graph CP 集成用例，但现有功能文档仍把该组合写成不支持，属于支持范围与实现冲突，未同步会误导使用者。 1. `docs/feature_guides/deepseek_v4_graph_trainer.md:68`：把「Context Parallel | 不支持（DSV4 稀疏注意力编译路径未适配 CP）」改为当前真实范围——V4 GraphTrainer 支持逐文档 CP（TP=PP=1、连续切分布局），V4.1 GraphTrainer 仍不支持。 2. `docs/feature_guides/deepseek_v4_graph_trainer.md:38`：补充 cp>1 时模型配置改为 `GraphTrainerV4DocumentCPModel.Config`，compile 使用 `enable_passes=False`、`memory_policy=\"none\"`。 3. `docs/feature_guides/context_parallel.md:34`：更新 `deepseek_cp` 套件说明，加入 `dsv4_graph_cp2_chunk`、`dsv4_graph_cp2_chunk_ga2`（2 卡、3 步）和 `dsv4_graph_cp1_native_ga2`（1 卡、3 步），并说明它们 `check_loss=False`。 问题编号：R1409-002 <!-- pilot-issue:806:2 --> <!-- pilot-review:31bcdd9494e34a72adce80ac03e8cf26:41cfd4f2cf1d71d1d3f135d6 --> 审查版本：`03d4f5745ef7a6f3af9380f32e82ec8786768724`",
+                "createdAt": "2026-11-28T15:56:02+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/extensions/torchtitan/experiments/graph_trainer/test_context_parallel.py:19",
+                "body": "一般(S2): 【文档同步】需要补充或更新文档。 本 PR 的文档同步要求： 本次增量通过 `GraphTrainerV4DocumentCPModel._cp_shard` 把交换 split 改为运行时形状，正式支持 V4 GraphTrainer 逐文档 CP；但 `docs/feature_guides/deepseek_v4_graph_trainer.md` 支持矩阵仍写“Context Parallel 不支持”，`docs/feature_guides/context_parallel.md` 的双卡集成用例说明也未提 graph CP，与实现冲突，会误导用户。 1. `docs/feature_guides/deepseek_v4_graph_trainer.md:68`：把“Context Parallel | 不支持（DSV4 稀疏注意力编译路径未适配 CP）”改为当前真实范围——V4 GraphTrainer 支持逐文档 CP（TP=PP=1、连续切分布局），V4.1 GraphTrainer 仍不支持。 2. `docs/feature_guides/deepseek_v4_graph_trainer.md:38`：补充 cp>1 时模型配置改用 `GraphTrainerV4DocumentCPModel.Config`，compile 使用 `enable_passes=False`、`memory_policy=\"none\"`，并说明交换 split 为运行时形状、图可跨文档布局复用。 3. `docs/feature_guides/context_parallel.md:34`：更新 `deepseek_cp` 套件说明，加入 graph CP 用例 `dsv4_graph_cp2_chunk`、`dsv4_graph_cp2_chunk_ga2`（2 卡、3 步）和 `dsv4_graph_cp1_native_ga2`（1 卡、3 步），并说明它们 `check_loss=False`。 问题编号：R1409-003 <!-- pilot-issue:806:3 --> <!-- pilot-review:a44aef7ca55a409ab5a73b1ca71e5a46:e09d894f8f4e384464502ba0 --> 审查版本：`3662cc3bf54bbbf11ebafe70527b073b63af84ee`",
+                "createdAt": "2026-11-30T14:51:43+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "docs/assets/deepseek_v4_graph_trainer_cp_accuracy.json:2",
+                "body": "当前PR改动代码超过1k行，建议拆分PR后合入。 问题编号：R1409-004 <!-- pilot-issue:806:4 --> <!-- pilot-review:82a64595f7e94c2ba94b1cafef309ac4:01833f29ad04411f244233a0 --> 审查版本：`2874c5293b7a5edca86c4147dc9480086bce7ab5`",
+                "createdAt": "2026-12-01T11:29:42+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1457,
+            "title": "[refactor] 为 0.4.0 切换到 master 保留双分支历史",
+            "author": "mystri",
+            "mergedAt": "2026-12-03T09:26:27+08:00",
+            "lines": 141640,
+            "reviews": 1,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "zhaowei1936",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1457",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": ".agents/AGENTS.md:6",
+                "body": "当前PR改动代码超过1k行，建议拆分PR后合入。 问题编号：R1457-001 <!-- pilot-issue:854:1 --> <!-- pilot-review:51c919e681f74ffc95fdd9a6ad2ba0b6:b2b20edd5ed3a661d0b23184 --> 审查版本：`049638ff1583830eceafd232d2bb749a5dbf0afc`",
+                "createdAt": "2026-12-02T19:56:50+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1463,
+            "title": "[ci] 为 x86 UT 选择新版 Redis 缓存镜像标签",
+            "author": "mystri",
+            "mergedAt": "2026-12-03T09:03:50+08:00",
+            "lines": 4,
+            "reviews": 0,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "songchangxia",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1463",
+            "detail": []
+          },
           {
             "id": 1433,
             "title": "[ci] Run native TorchTitan 0.4.0 recipes with prepared test dependencies",
@@ -173768,12 +174764,12 @@
             "rated_prs": 28,
             "poor_prs": 0,
             "excellent_prs": 2,
-            "review_comments": 693,
+            "review_comments": 696,
             "scored_prs": 89,
             "scored_poor": 11,
             "scored_excellent": 4,
             "nonstandard_prs": 75,
-            "review_prs": 214
+            "review_prs": 215
           },
           {
             "name": "depeng1994",
@@ -173813,12 +174809,12 @@
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 290,
+            "review_comments": 303,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
             "nonstandard_prs": 0,
-            "review_prs": 146
+            "review_prs": 150
           },
           {
             "name": "zhaowei1936",
@@ -173832,7 +174828,7 @@
             "scored_prs": 22,
             "scored_poor": 1,
             "scored_excellent": 3,
-            "nonstandard_prs": 29,
+            "nonstandard_prs": 31,
             "review_prs": 30
           },
           {
@@ -173852,9 +174848,9 @@
           },
           {
             "name": "hitwdy",
-            "submit_prs": 47,
-            "submit_lines": 61430,
-            "received_reviews": 175,
+            "submit_prs": 48,
+            "submit_lines": 61563,
+            "received_reviews": 180,
             "rated_prs": 23,
             "poor_prs": 0,
             "excellent_prs": 2,
@@ -173877,7 +174873,7 @@
             "scored_prs": 14,
             "scored_poor": 0,
             "scored_excellent": 2,
-            "nonstandard_prs": 55,
+            "nonstandard_prs": 56,
             "review_prs": 49
           },
           {
@@ -173912,18 +174908,18 @@
           },
           {
             "name": "mystri",
-            "submit_prs": 42,
-            "submit_lines": 28161,
-            "received_reviews": 117,
+            "submit_prs": 45,
+            "submit_lines": 169927,
+            "received_reviews": 118,
             "rated_prs": 13,
             "poor_prs": 0,
             "excellent_prs": 5,
-            "review_comments": 38,
+            "review_comments": 39,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
             "nonstandard_prs": 0,
-            "review_prs": 20
+            "review_prs": 21
           },
           {
             "name": "wanghui0",
@@ -174106,6 +175102,21 @@
             "review_prs": 0
           },
           {
+            "name": "zhangguoguang",
+            "submit_prs": 11,
+            "submit_lines": 8777,
+            "received_reviews": 85,
+            "rated_prs": 3,
+            "poor_prs": 1,
+            "excellent_prs": 0,
+            "review_comments": 0,
+            "scored_prs": 0,
+            "scored_poor": 0,
+            "scored_excellent": 0,
+            "nonstandard_prs": 0,
+            "review_prs": 0
+          },
+          {
             "name": "jiangna1111",
             "submit_prs": 6,
             "submit_lines": 3233,
@@ -174119,21 +175130,6 @@
             "scored_excellent": 0,
             "nonstandard_prs": 0,
             "review_prs": 4
-          },
-          {
-            "name": "zhangguoguang",
-            "submit_prs": 10,
-            "submit_lines": 7046,
-            "received_reviews": 78,
-            "rated_prs": 3,
-            "poor_prs": 1,
-            "excellent_prs": 0,
-            "review_comments": 0,
-            "scored_prs": 0,
-            "scored_poor": 0,
-            "scored_excellent": 0,
-            "nonstandard_prs": 0,
-            "review_prs": 0
           },
           {
             "name": "tanghaoran7",
@@ -174346,6 +175342,21 @@
             "review_prs": 0
           },
           {
+            "name": "wanlinan",
+            "submit_prs": 4,
+            "submit_lines": 4968,
+            "received_reviews": 29,
+            "rated_prs": 1,
+            "poor_prs": 0,
+            "excellent_prs": 0,
+            "review_comments": 0,
+            "scored_prs": 0,
+            "scored_poor": 0,
+            "scored_excellent": 0,
+            "nonstandard_prs": 0,
+            "review_prs": 0
+          },
+          {
             "name": "dty_30041779",
             "submit_prs": 4,
             "submit_lines": 36,
@@ -174382,21 +175393,6 @@
             "received_reviews": 24,
             "rated_prs": 1,
             "poor_prs": 1,
-            "excellent_prs": 0,
-            "review_comments": 0,
-            "scored_prs": 0,
-            "scored_poor": 0,
-            "scored_excellent": 0,
-            "nonstandard_prs": 0,
-            "review_prs": 0
-          },
-          {
-            "name": "wanlinan",
-            "submit_prs": 3,
-            "submit_lines": 4100,
-            "received_reviews": 25,
-            "rated_prs": 1,
-            "poor_prs": 0,
             "excellent_prs": 0,
             "review_comments": 0,
             "scored_prs": 0,
@@ -174612,7 +175608,7 @@
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
-            "nonstandard_prs": 0,
+            "nonstandard_prs": 1,
             "review_prs": 1
           },
           {
@@ -175156,6 +176152,21 @@
             "review_prs": 1
           },
           {
+            "name": "little13king",
+            "submit_prs": 0,
+            "submit_lines": 0,
+            "received_reviews": 0,
+            "rated_prs": 0,
+            "poor_prs": 0,
+            "excellent_prs": 0,
+            "review_comments": 0,
+            "scored_prs": 0,
+            "scored_poor": 0,
+            "scored_excellent": 0,
+            "nonstandard_prs": 1,
+            "review_prs": 0
+          },
+          {
             "name": "Larry_liuyi",
             "submit_prs": 0,
             "submit_lines": 0,
@@ -175172,14 +176183,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       },
@@ -188139,14 +189150,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       }
@@ -188231,15 +189242,234 @@
           ]
         },
         "metrics": {
-          "mergedPrs": 872,
-          "lines": 1195691,
-          "reviewComments": 3182,
+          "mergedPrs": 878,
+          "lines": 1340189,
+          "reviewComments": 3199,
           "ratedPrs": 444,
           "averageScore": 3.01,
           "poorPrs": 33,
           "excellentPrs": 68
         },
         "prs": [
+          {
+            "id": 1456,
+            "title": "[fix] Fix DeepSeek V4.1 Inductor fullgraph compilation with CP and forced MoE load balancing",
+            "author": "hitwdy",
+            "mergedAt": "2026-12-03T17:47:42+08:00",
+            "lines": 133,
+            "reviews": 5,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "zzyyjj012",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1456",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "experiments/torchao-npu/tests/unit_tests/quantized_modules/deepseek_v4_1/test_attention_metadata.py:6",
+                "body": "当前PR改动代码超过1k行，建议拆分PR后合入。 问题编号：R1456-001 <!-- pilot-issue:853:1 --> <!-- pilot-review:7444eed732864dbabb9331cfd64c1b16:93056a648c013eacaf43aeea --> 审查版本：`f1cffd24656ea89ce574bcb0b2f6a0276fdd9cc3`",
+                "createdAt": "2026-12-02T15:10:44+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/models/deepseek_v4/metadata.py:186",
+                "body": "实际位置是 experiments/torchao-npu/torchao_npu/quantized_modules/deepseek_v4_1/attention_metadata.py:121/134/200-209 与 .../deepseek_v4_1/sparse_attention.py:100/226-231（不在本次 diff 内）。这行让 ratio<=0 也生成零长度 `KernelFrame`、ratio==1 的 residual 从 None 变成全零，但量化 backend 仍按 `cmp_k is None` 判断：ratio=0 层训练第一个 block 就会因 `cmp_k` 非 None 且 `aux_loss is None` 抛 `ValueError`；ratio=1 在 A5 上会把全零 `cmp_residual_k(v)` 传给 SMLA/SLIKG，重新触发本 PR 要修的 EZ0037。建议同步修改 torchao 量化路径：用 `ratio > 0`/`_IS_A5` 生成 options，kernel 边界复用 `_kernel_cmp_operands`（ratio==0 时 1-token 占位、indices=None）。 级别：严重(S1) 问题编号：R1456-002 <!-- pilot-issue:853:2 --> <!-- pilot-review:3be38b3421904f7f99243cd6bbd2c4a8:a09dc21c346b3dcb134b63cb --> 审查版本：`f1cffd24656ea89ce574bcb0b2f6a0276fdd9cc3`",
+                "createdAt": "2026-12-02T15:27:28+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/models/deepseek_v4/cp_collectives.py:42",
+                "body": "按仓库 `.pre-commit-config.yaml` 参数实际执行 ruff 0.14.14：本行 `# noqa: BLE001` 是 RUF100（BLE001 规则未启用，应删掉 noqa）；`parallelize.py:74` 的 `# noqa: S102` 同理；`context_parallel.py` import 块触发 I001，且 `cp_collectives.py` 与 `override/deepseek_v4/sparse_attn/ascendc.py` 会被 `ruff format` 改写。仓库 AGENTS 要求完整 pre-commit 通过，提交前请修复并重新格式化。 问题编号：R1456-003 <!-- pilot-issue:853:3 --> <!-- pilot-review:3be38b3421904f7f99243cd6bbd2c4a8:a52dc53d6bed97b874c9e1b3 --> 审查版本：`f1cffd24656ea89ce574bcb0b2f6a0276fdd9cc3`",
+                "createdAt": "2026-12-02T15:27:30+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "experiments/torchao-npu/tests/unit_tests/quantized_modules/deepseek_v4_1/test_attention_metadata.py:87",
+                "body": "一般(S2): 【文档同步】需要补充或更新文档。 本 PR 的文档同步要求： 本 PR 把 CP 侧的 `cmp_k`/`idx_k` 从“converter 声明 `S(1) -> R` 的声明式 all-gather”改成“converter 两侧都声明 R，由 `CPAttention`/`CPIndexer` 在 wrapper 内用 `all_gather_along_dim` 手动 gather”。未改动的 `docs/feature_guides/deepseek_v4_tnd.md` 仍在描述旧机制，属于被本 PR 失效的既有文档；同时新的“空压缩几何的 `cmp_k` 是零长度张量、ratio=1 residual 全零、A5 在 kernel 边界用 1-token 占位”不变量值得补一句。 1. `docs/feature_guides/deepseek_v4_tnd.md:139`：把“CP 下由 converter 声明 `S(1) -> R` 的 all-gather”改为“converter 将 `in_src/in_dst` 都声明为 R，`CPAttention`/`CPIndexer` 用 `all_gather_along_dim`（先转置到 dim 0）完成整行 gather”。 2. `docs/feature_guides/deepseek_v4_tnd.md:48`：同步流程图里的同一句 `S(1) -> R 声明式 all-gather` 描述。 3. `docs/feature_guides/deepseek_v4_tnd.md:161`：补充说明窗口层（ratio=0）现在携带零长度 `cmp_k` frame，A5 fused kernel 在调用边界用 1-token 占位、`cmp_sparse_indices=None`。 问题编号：R1456-004 <!-- pilot-issue:853:4 --> <!-- pilot-review:3be38b3421904f7f99243cd6bbd2c4a8:4857b51b443de24773ce79ef --> 审查版本：`f1cffd24656ea89ce574bcb0b2f6a0276fdd9cc3`",
+                "createdAt": "2026-12-02T15:27:31+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/models/deepseek_v4/metadata.py:39",
+                "body": "一般(S2): 【文档同步】需要补充或更新文档。 本 PR 的文档同步要求： 本区间移除了 `FlattenMetadata` / `WindowMetadata` 上的 `send_split` / `recv_split` 属性，只保留 `send_counts` / `recv_counts` 张量字段（`torchtitan_npu/models/deepseek_v4/metadata.py:52-53`、`77-78`），但两份已有文档仍按旧属性名描述；读者按文档访问会得到 `AttributeError`。按 `docs/AGENTS.md`，功能/开发者文档应描述当前已实现事实。 1. `docs/feature_guides/deepseek_v4_tnd.md:73`：把 `send_index` / `send_split` / `recv_split` 更新为 `send_index` / `send_counts` / `recv_counts`。 2. `docs/developer_guides/context_parallel.md:76`：把 `send_split` / `recv_split` 更新为 `send_counts` / `recv_counts`，并说明它们是 CPU 张量、在 collective 调用处用 `.tolist()` 转成分段列表。 问题编号：R1456-005 <!-- pilot-issue:853:5 --> <!-- pilot-review:68b41a84ce6846bcad05d5ce18aa4237:2537ec36343f78b1fff11a51 --> 审查版本：`49a8b22700ec8bfd33d89f9a3a93138eeef4bbf0`",
+                "createdAt": "2026-12-03T16:06:25+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1425,
+            "title": "[feat] Implement suspend preemption on the 040 branch.",
+            "author": "zhangguoguang",
+            "mergedAt": "2026-12-03T11:45:54+08:00",
+            "lines": 1731,
+            "reviews": 7,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "",
+            "nonstandardReason": "",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1425",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": ".ci/test_torchft_preemption_patch.sh:2",
+                "body": "当前PR改动代码超过1k行，建议拆分PR后合入。 问题编号：R1425-001 <!-- pilot-issue:822:1 --> <!-- pilot-review:4a8f1e9203ab429a9a4b990853684d35:71d1b17d3dc82eeae916e023 --> 审查版本：`7b65daa03c28e65d114daa513217a331650c12cd`",
+                "createdAt": "2026-11-30T11:13:34+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": ".ci/test_torchft_preemption_patch.sh:2",
+                "body": "**缺少精度验证结果** 本 PR 修改了可能影响数值结果的代码路径，但 PR 描述中没有看到精度验证结果及精度是否正常的说明。 请参考 [精度对齐开发指南](../blob/master/docs/developer_guides/numerical_alignment.md) 完成精度验证， 并将验证结果（对齐目标、指标数值、是否满足阈值）写入 PR 描述。 问题编号：R1425-002 <!-- pilot-issue:822:2 --> <!-- pilot-review:838a8c5e360f4b098e4197734b942af5:091c421858fee378b080d15a --> 审查版本：`7b65daa03c28e65d114daa513217a331650c12cd`",
+                "createdAt": "2026-11-30T11:29:08+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "pyproject.toml:32",
+                "body": "一般(S2): 问题：新增 launcher 单测会 `import psutil`（stop_local/live_workers/drain_local/launch），但 psutil 只声明在 `torchft` 可选 extra 里，仓内 UT 安装链路不会安装它：`.ci/unit_test.sh` 用 `--no-deps` 装 `torchft==0.2.0`，再 `pip install --no-deps -e .`，都不带 extras，`requirements-dev.txt` 也没有 psutil，torchft 0.2.0 自身也不依赖 psutil。 后果：UT 镜像若未预装 psutil，`test_stop_local_leaves_another_launch_running`、`test_supervise_retries_release_for_registered_instance` 和两个 `test_launcher_*` 会直接 `ModuleNotFoundError`，新增能力失去 CPU 回归。 建议：在 `.ci/unit_test.sh` 的 torchft 安装行追加 `'psutil'`，或把 psutil 固定进 `requirements-dev.txt`，让测试依赖来自声明而不是基础镜像。 问题编号：R1425-003 <!-- pilot-issue:822:3 --> <!-- pilot-review:838a8c5e360f4b098e4197734b942af5:e432a9d5b0fb87a8eb280722 --> 审查版本：`7b65daa03c28e65d114daa513217a331650c12cd`",
+                "createdAt": "2026-11-30T11:29:10+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/patches/torchft/torchft-0.2.0-lighthouse-preemption.patch:264",
+                "body": "`Phase::Preparing` 这里有个容错隐患：`L264-267` 把「incumbent 还在跑本步、心跳新鲜只是还没进 quorum」和「incumbent 进程已经崩了、心跳超时」混在一起直接 `return false`，导致 `_quorum_tick` 一直跳过 `quorum_compute` 直到 `TORCHFT_PREEMPT_TIMEOUT_SECONDS`（默认 600s）才取消。而训练侧默认 `quorum_timeout_seconds = 60`，只要有副本在 `Preparing` 窗口意外退出，幸存副本在 60s 时就会先因 quorum 超时崩掉，配了 `min_replica_size = 1` 也降级不下去（而且有新实例加入时下面 `participants.len() != lease.incumbents.len()` 也会被这个 `return false` 挡住 600s）。建议在 `Preparing` 里先判断是否有任一 incumbent 心跳过期或出现非 incumbent 成员，命中就立刻置 `Phase::Cancelled` 并 `return true`。不过改补丁会影响已发布的 `0.2.0+preempt.1` 预编译 wheel 且和 `master` 分叉，如果本 PR 想先严格对齐 `master` / wheel，也可以开 follow-up PR 同步修两边并重打 wheel。",
+                "createdAt": "2026-11-30T20:25:48+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".ci/test_torchft_preemption_patch.sh:23",
+                "body": "这段缺 `cargo` 时的兜底安装有两个小问题：一是直接装进了 `$HOME/.cargo` / `$HOME/.rustup`，如果在开发机本地跑脚本会静默改 `$HOME` 且不会被上面的 `trap` 清理，建议自动安装时把 `CARGO_HOME=\"$work/cargo\"` 和 `RUSTUP_HOME=\"$work/rustup\"` 限定在临时目录里；二是下面 `torchft-0.2.0.tar.gz` 都做了严格的 sha256 校验，但这里在线拉无校验的 `sh.rustup.rs` + 浮动 `stable` 工具链 + 每次 `apt-get install`，长期容易受外网或 Rust 新版波动影响，建议至少锁一下 Rust 工具链版本，后续把 `cargo`/`protoc`/`libprotobuf-dev` 固化进 CI 基础镜像。另外顺便提醒下，当前 PR 带 `stat/needs-squash`（含 4 个重复的 CI 调试 commit），合入前记得 squash 成单提交。",
+                "createdAt": "2026-11-30T20:25:50+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/torchtitan/experiments/torchft/preempt.py:167",
+                "body": "`L167-176` 这几处用户输入/环境校验（`state[\"layout\"][slot][node]` 找不到、`ASCEND_RT_VISIBLE_DEVICES` / `TORCHFT_PREEMPT_TOKEN` 没配、`fcntl.flock` 重复启动抢锁）目前都是直接抛裸 `KeyError` 或 `BlockingIOError`，排查起来不太友好。建议参考上面 `worker_directory` 包装成带提示信息的 `ValueError`；顺手在 `test_native_preempt.py` 里把 `enable_preemption=True` 搭配 `min_replica_size == group_size` 和 `TT_PREEMPT_SLOT` 不匹配这两个校验分支也补一下单测。",
+                "createdAt": "2026-11-30T20:25:51+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "mystri",
+                "path": ".ci/test_torchft_preemption_patch.sh:1",
+                "body": "不适合在torchtitan-npu验证rust patch，移除对.gitcode 的修改以及该测试",
+                "createdAt": "2026-12-01T17:04:11+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1459,
+            "title": "[test] Verify hosted CI on 0.3.0",
+            "author": "mystri",
+            "mergedAt": "2026-12-03T10:33:33+08:00",
+            "lines": 122,
+            "reviews": 0,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "zhaowei1936",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1459",
+            "detail": []
+          },
+          {
+            "id": 1409,
+            "title": "[feat] support DeepSeek V4 GraphTrainer document CP",
+            "author": "wanlinan",
+            "mergedAt": "2026-12-03T09:39:50+08:00",
+            "lines": 868,
+            "reviews": 4,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "little13king",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1409",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/integration_tests/deepseek_cp.py:5",
+                "body": "**缺少精度验证结果** 本 PR 修改了可能影响数值结果的代码路径，但 PR 描述中没有看到精度验证结果及精度是否正常的说明。 请参考 [精度对齐开发指南](../blob/master/docs/developer_guides/numerical_alignment.md) 完成精度验证， 并将验证结果（对齐目标、指标数值、是否满足阈值）写入 PR 描述。 问题编号：R1409-001 <!-- pilot-issue:806:1 --> <!-- pilot-review:31bcdd9494e34a72adce80ac03e8cf26:9a3d862f37b8bb61a48ad474 --> 审查版本：`03d4f5745ef7a6f3af9380f32e82ec8786768724`",
+                "createdAt": "2026-11-28T15:55:59+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/integration_tests/deepseek_cp.py:24",
+                "body": "一般(S2): 【文档同步】需要补充或更新文档。 本 PR 的文档同步要求： PR 移除了 GraphTrainer 对 CP 的禁止并新增 graph CP 集成用例，但现有功能文档仍把该组合写成不支持，属于支持范围与实现冲突，未同步会误导使用者。 1. `docs/feature_guides/deepseek_v4_graph_trainer.md:68`：把「Context Parallel | 不支持（DSV4 稀疏注意力编译路径未适配 CP）」改为当前真实范围——V4 GraphTrainer 支持逐文档 CP（TP=PP=1、连续切分布局），V4.1 GraphTrainer 仍不支持。 2. `docs/feature_guides/deepseek_v4_graph_trainer.md:38`：补充 cp>1 时模型配置改为 `GraphTrainerV4DocumentCPModel.Config`，compile 使用 `enable_passes=False`、`memory_policy=\"none\"`。 3. `docs/feature_guides/context_parallel.md:34`：更新 `deepseek_cp` 套件说明，加入 `dsv4_graph_cp2_chunk`、`dsv4_graph_cp2_chunk_ga2`（2 卡、3 步）和 `dsv4_graph_cp1_native_ga2`（1 卡、3 步），并说明它们 `check_loss=False`。 问题编号：R1409-002 <!-- pilot-issue:806:2 --> <!-- pilot-review:31bcdd9494e34a72adce80ac03e8cf26:41cfd4f2cf1d71d1d3f135d6 --> 审查版本：`03d4f5745ef7a6f3af9380f32e82ec8786768724`",
+                "createdAt": "2026-11-28T15:56:02+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/extensions/torchtitan/experiments/graph_trainer/test_context_parallel.py:19",
+                "body": "一般(S2): 【文档同步】需要补充或更新文档。 本 PR 的文档同步要求： 本次增量通过 `GraphTrainerV4DocumentCPModel._cp_shard` 把交换 split 改为运行时形状，正式支持 V4 GraphTrainer 逐文档 CP；但 `docs/feature_guides/deepseek_v4_graph_trainer.md` 支持矩阵仍写“Context Parallel 不支持”，`docs/feature_guides/context_parallel.md` 的双卡集成用例说明也未提 graph CP，与实现冲突，会误导用户。 1. `docs/feature_guides/deepseek_v4_graph_trainer.md:68`：把“Context Parallel | 不支持（DSV4 稀疏注意力编译路径未适配 CP）”改为当前真实范围——V4 GraphTrainer 支持逐文档 CP（TP=PP=1、连续切分布局），V4.1 GraphTrainer 仍不支持。 2. `docs/feature_guides/deepseek_v4_graph_trainer.md:38`：补充 cp>1 时模型配置改用 `GraphTrainerV4DocumentCPModel.Config`，compile 使用 `enable_passes=False`、`memory_policy=\"none\"`，并说明交换 split 为运行时形状、图可跨文档布局复用。 3. `docs/feature_guides/context_parallel.md:34`：更新 `deepseek_cp` 套件说明，加入 graph CP 用例 `dsv4_graph_cp2_chunk`、`dsv4_graph_cp2_chunk_ga2`（2 卡、3 步）和 `dsv4_graph_cp1_native_ga2`（1 卡、3 步），并说明它们 `check_loss=False`。 问题编号：R1409-003 <!-- pilot-issue:806:3 --> <!-- pilot-review:a44aef7ca55a409ab5a73b1ca71e5a46:e09d894f8f4e384464502ba0 --> 审查版本：`3662cc3bf54bbbf11ebafe70527b073b63af84ee`",
+                "createdAt": "2026-11-30T14:51:43+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "docs/assets/deepseek_v4_graph_trainer_cp_accuracy.json:2",
+                "body": "当前PR改动代码超过1k行，建议拆分PR后合入。 问题编号：R1409-004 <!-- pilot-issue:806:4 --> <!-- pilot-review:82a64595f7e94c2ba94b1cafef309ac4:01833f29ad04411f244233a0 --> 审查版本：`2874c5293b7a5edca86c4147dc9480086bce7ab5`",
+                "createdAt": "2026-12-01T11:29:42+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1457,
+            "title": "[refactor] 为 0.4.0 切换到 master 保留双分支历史",
+            "author": "mystri",
+            "mergedAt": "2026-12-03T09:26:27+08:00",
+            "lines": 141640,
+            "reviews": 1,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "zhaowei1936",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1457",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": ".agents/AGENTS.md:6",
+                "body": "当前PR改动代码超过1k行，建议拆分PR后合入。 问题编号：R1457-001 <!-- pilot-issue:854:1 --> <!-- pilot-review:51c919e681f74ffc95fdd9a6ad2ba0b6:b2b20edd5ed3a661d0b23184 --> 审查版本：`049638ff1583830eceafd232d2bb749a5dbf0afc`",
+                "createdAt": "2026-12-02T19:56:50+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1463,
+            "title": "[ci] 为 x86 UT 选择新版 Redis 缓存镜像标签",
+            "author": "mystri",
+            "mergedAt": "2026-12-03T09:03:50+08:00",
+            "lines": 4,
+            "reviews": 0,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "songchangxia",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1463",
+            "detail": []
+          },
           {
             "id": 1433,
             "title": "[ci] Run native TorchTitan 0.4.0 recipes with prepared test dependencies",
@@ -228555,12 +229785,12 @@
             "rated_prs": 48,
             "poor_prs": 0,
             "excellent_prs": 7,
-            "review_comments": 975,
+            "review_comments": 978,
             "scored_prs": 143,
             "scored_poor": 15,
             "scored_excellent": 17,
             "nonstandard_prs": 93,
-            "review_prs": 306
+            "review_prs": 307
           },
           {
             "name": "lrwei0709",
@@ -228600,12 +229830,12 @@
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 290,
+            "review_comments": 303,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
             "nonstandard_prs": 0,
-            "review_prs": 146
+            "review_prs": 150
           },
           {
             "name": "panchao-gitcode",
@@ -228634,14 +229864,14 @@
             "scored_prs": 40,
             "scored_poor": 1,
             "scored_excellent": 7,
-            "nonstandard_prs": 37,
+            "nonstandard_prs": 39,
             "review_prs": 44
           },
           {
             "name": "hitwdy",
-            "submit_prs": 81,
-            "submit_lines": 81955,
-            "received_reviews": 260,
+            "submit_prs": 82,
+            "submit_lines": 82088,
+            "received_reviews": 265,
             "rated_prs": 51,
             "poor_prs": 0,
             "excellent_prs": 10,
@@ -228664,23 +229894,23 @@
             "scored_prs": 14,
             "scored_poor": 0,
             "scored_excellent": 2,
-            "nonstandard_prs": 68,
+            "nonstandard_prs": 69,
             "review_prs": 59
           },
           {
             "name": "mystri",
-            "submit_prs": 77,
-            "submit_lines": 203631,
-            "received_reviews": 271,
+            "submit_prs": 80,
+            "submit_lines": 345397,
+            "received_reviews": 272,
             "rated_prs": 40,
             "poor_prs": 1,
             "excellent_prs": 12,
-            "review_comments": 81,
+            "review_comments": 82,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
             "nonstandard_prs": 0,
-            "review_prs": 44
+            "review_prs": 45
           },
           {
             "name": "zhuofanshen",
@@ -228983,6 +230213,21 @@
             "review_prs": 0
           },
           {
+            "name": "zhangguoguang",
+            "submit_prs": 11,
+            "submit_lines": 8777,
+            "received_reviews": 85,
+            "rated_prs": 3,
+            "poor_prs": 1,
+            "excellent_prs": 0,
+            "review_comments": 0,
+            "scored_prs": 0,
+            "scored_poor": 0,
+            "scored_excellent": 0,
+            "nonstandard_prs": 0,
+            "review_prs": 0
+          },
+          {
             "name": "jiangna1111",
             "submit_prs": 6,
             "submit_lines": 3233,
@@ -228996,21 +230241,6 @@
             "scored_excellent": 0,
             "nonstandard_prs": 0,
             "review_prs": 4
-          },
-          {
-            "name": "zhangguoguang",
-            "submit_prs": 10,
-            "submit_lines": 7046,
-            "received_reviews": 78,
-            "rated_prs": 3,
-            "poor_prs": 1,
-            "excellent_prs": 0,
-            "review_comments": 0,
-            "scored_prs": 0,
-            "scored_poor": 0,
-            "scored_excellent": 0,
-            "nonstandard_prs": 0,
-            "review_prs": 0
           },
           {
             "name": "zhaiyukun",
@@ -229253,6 +230483,21 @@
             "review_prs": 0
           },
           {
+            "name": "wanlinan",
+            "submit_prs": 4,
+            "submit_lines": 4968,
+            "received_reviews": 29,
+            "rated_prs": 1,
+            "poor_prs": 0,
+            "excellent_prs": 0,
+            "review_comments": 0,
+            "scored_prs": 0,
+            "scored_poor": 0,
+            "scored_excellent": 0,
+            "nonstandard_prs": 0,
+            "review_prs": 0
+          },
+          {
             "name": "roadnotstop",
             "submit_prs": 4,
             "submit_lines": 1034,
@@ -229289,21 +230534,6 @@
             "received_reviews": 24,
             "rated_prs": 1,
             "poor_prs": 1,
-            "excellent_prs": 0,
-            "review_comments": 0,
-            "scored_prs": 0,
-            "scored_poor": 0,
-            "scored_excellent": 0,
-            "nonstandard_prs": 0,
-            "review_prs": 0
-          },
-          {
-            "name": "wanlinan",
-            "submit_prs": 3,
-            "submit_lines": 4100,
-            "received_reviews": 25,
-            "rated_prs": 1,
-            "poor_prs": 0,
             "excellent_prs": 0,
             "review_comments": 0,
             "scored_prs": 0,
@@ -229519,7 +230749,7 @@
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
-            "nonstandard_prs": 0,
+            "nonstandard_prs": 1,
             "review_prs": 1
           },
           {
@@ -230198,6 +231428,21 @@
             "review_prs": 1
           },
           {
+            "name": "little13king",
+            "submit_prs": 0,
+            "submit_lines": 0,
+            "received_reviews": 0,
+            "rated_prs": 0,
+            "poor_prs": 0,
+            "excellent_prs": 0,
+            "review_comments": 0,
+            "scored_prs": 0,
+            "scored_poor": 0,
+            "scored_excellent": 0,
+            "nonstandard_prs": 1,
+            "review_prs": 0
+          },
+          {
             "name": "Larry_liuyi",
             "submit_prs": 0,
             "submit_lines": 0,
@@ -230214,14 +231459,14 @@
           }
         ],
         "lastSync": {
-          "id": 177,
+          "id": 178,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-03T00:00:05.502535+08:00",
-          "finished_at": "2026-12-03T00:00:36.640925+08:00",
-          "window_start": "2026-12-02T00:00:00+08:00",
-          "window_end": "2026-12-03T00:00:00+08:00",
+          "started_at": "2026-12-04T00:00:05.981112+08:00",
+          "finished_at": "2026-12-04T00:00:26.776814+08:00",
+          "window_start": "2026-12-03T00:00:00+08:00",
+          "window_end": "2026-12-04T00:00:00+08:00",
           "status": "success",
-          "pr_count": 10,
+          "pr_count": 6,
           "error": null
         }
       }
