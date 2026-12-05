@@ -155,15 +155,74 @@
           ]
         },
         "metrics": {
-          "mergedPrs": 35,
-          "lines": 172924,
-          "reviewComments": 175,
+          "mergedPrs": 36,
+          "lines": 172988,
+          "reviewComments": 181,
           "ratedPrs": 1,
           "averageScore": 3.0,
           "poorPrs": 0,
           "excellentPrs": 0
         },
         "prs": [
+          {
+            "id": 1439,
+            "title": "[refactor] scripts cpu affinity",
+            "author": "YueGuoDora",
+            "mergedAt": "2026-12-05T17:30:39+08:00",
+            "lines": 64,
+            "reviews": 6,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "zhaowei1936",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1439",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "scripts/run_train.sh:6",
+                "body": "**缺少精度验证结果** 本 PR 修改了可能影响数值结果的代码路径，但 PR 描述中没有看到精度验证结果及精度是否正常的说明。 请参考 [精度对齐开发指南](../blob/master/docs/developer_guides/numerical_alignment.md) 完成精度验证， 并将验证结果（对齐目标、指标数值、是否满足阈值）写入 PR 描述。 问题编号：R1439-001 <!-- pilot-issue:836:1 --> <!-- pilot-review:93ff6245fda845a6a1c748056e4ac6ce:1d5b5087eb768f1f668b6ce0 --> 审查版本：`cdb96a8587c08decb5bbde7bf5e248b12bff4cf5`",
+                "createdAt": "2026-11-30T22:48:28+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "scripts/run_train.sh:49",
+                "body": "一般(S2): 【文档同步】默认值改成 `1,turbo:auto` 后，`examples/deepseek_v4_1/readme.md:47` 仍写“A5 的 `CPU_AFFINITY_CONF` 应按主机拓扑覆盖”，`readme.md:5` 仍写 A5 脚本会“追加 CPU 亲和性”。按文档显式设成 `1,npuN:<range>`（不带 `turbo` 子项）会让亲和扩展直接关闭，等于把本 PR 的新默认值关掉。请同步这两处：说明默认值由 launcher 的 `1,turbo:auto` 自动探测提供，显式覆盖时需同时带 `turbo:auto`；并删掉 A5 包装层“追加 CPU 亲和性”的描述。 问题编号：R1439-002 <!-- pilot-issue:836:2 --> <!-- pilot-review:93ff6245fda845a6a1c748056e4ac6ce:ebd05fb59bea3d959a85e271 --> 审查版本：`cdb96a8587c08decb5bbde7bf5e248b12bff4cf5`",
+                "createdAt": "2026-11-30T22:48:30+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "scripts/run_train_multinodes.sh:27",
+                "body": "`examples/deepseek_v4/debug/deepseek_v4_pro_32p_cpt_4k_a5.sh:25` 也是调 `run_train_multinodes.sh`，里面漏删了无条件的 `export CPU_AFFINITY_CONF=1,npu0:288-311,...`。不删的话会把这里的 `1,turbo:auto` 顶掉、直接关掉亲和扩展，而且外面传环境变量也覆盖不了，建议和其他 A5 脚本一起删掉。",
+                "createdAt": "2026-12-01T13:03:25+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "examples/deepseek_v4_1/debug/deepseek_v4_1_flash_8p_cpt_4k_a5.sh:25",
+                "body": "V4.1 的 A5 脚本已经不再自己设 `CPU_AFFINITY_CONF` 了，`examples/deepseek_v4_1/readme.md` 的 L5（“追加 CPU 亲和性”）和 L47（“A5 的 `CPU_AFFINITY_CONF` 应按主机拓扑覆盖”）建议同步更新一下。不然用户照着旧文档写 `1,npu0:...`（没带 `turbo:auto`），`_parse_conf()` 会直接把亲和扩展关掉，早绑和主线程绑定都会失效。",
+                "createdAt": "2026-12-01T13:03:27+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "scripts/run_train.sh:49",
+                "body": "公共 launcher 默认切到 `1,turbo:auto` 会影响所有走 `run_train.sh` / `run_train_multinodes.sh` 的 A3/A5 入口，这里有两个点麻烦确认和补一下： 1. **非满卡场景**：`_assist_region()` 只有在 `len(domains) == world` 时才按卡的本地核域绑；比如 16 卡 A3 跑 8P debug 或 8 卡 A5 跑 4P 如果没设 `ASCEND_RT_VISIBLE_DEVICES`，会退回按 `world` 线性切全机核，可能跨 NUMA 甚至和同机其他任务争核。建议注明非满卡时要配合设置 `ASCEND_RT_VISIBLE_DEVICES`（或后续把 `_assist_region` 放宽到 `len(domains) >= world`）。 2. **实机验证**：PR 描述里目前只写了 `bash -n`，麻烦补一次 A5（最好含 A3）实际启动日志，确认能打出 `[affinity] mode=1, turbo=auto` 且命中 `npu-smi`/`dcmi` 拓扑源（没掉进 `fallback-range`），吞吐无回归。",
+                "createdAt": "2026-12-01T13:03:29+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "scripts/run_train.sh:49",
+                "body": "两个小建议（非阻塞）： 1. `examples/qwen3_6/run_qwen3_6_4k.sh:47` 直接起 `torchrun` 没走 `run_train.sh`，目前还是 `CPU_AFFINITY_CONF=${CPU_AFFINITY_CONF:-1}`，看下要不要顺手一起对齐成 `1,turbo:auto`。 2. `turbo:auto` 是仓内扩展参数，目前 `docs/` 里还没有说明，建议在 `run_train.sh` 和 `run_train_multinodes.sh` 对应行旁加一行简短注释，说明默认走自动拓扑绑核以及 `CPU_AFFINITY_CONF=1` 可退回原生行为。",
+                "createdAt": "2026-12-01T13:03:30+08:00"
+              }
+            ]
+          },
           {
             "id": 1481,
             "title": "Qwen4 0-Day 模型开箱支持",
@@ -1992,12 +2051,12 @@
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 68,
+            "review_comments": 72,
             "scored_prs": 1,
             "scored_poor": 0,
             "scored_excellent": 0,
             "nonstandard_prs": 4,
-            "review_prs": 14
+            "review_prs": 15
           },
           {
             "name": "Messi8",
@@ -2007,12 +2066,12 @@
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 58,
+            "review_comments": 60,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
             "nonstandard_prs": 0,
-            "review_prs": 18
+            "review_prs": 19
           },
           {
             "name": "hitwdy",
@@ -2056,7 +2115,7 @@
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
-            "nonstandard_prs": 10,
+            "nonstandard_prs": 11,
             "review_prs": 2
           },
           {
@@ -2135,6 +2194,21 @@
             "review_prs": 0
           },
           {
+            "name": "YueGuoDora",
+            "submit_prs": 2,
+            "submit_lines": 129,
+            "received_reviews": 8,
+            "rated_prs": 0,
+            "poor_prs": 0,
+            "excellent_prs": 0,
+            "review_comments": 0,
+            "scored_prs": 0,
+            "scored_poor": 0,
+            "scored_excellent": 0,
+            "nonstandard_prs": 0,
+            "review_prs": 0
+          },
+          {
             "name": "2401_86789832",
             "submit_prs": 1,
             "submit_lines": 2486,
@@ -2184,21 +2258,6 @@
             "submit_prs": 1,
             "submit_lines": 76,
             "received_reviews": 1,
-            "rated_prs": 0,
-            "poor_prs": 0,
-            "excellent_prs": 0,
-            "review_comments": 0,
-            "scored_prs": 0,
-            "scored_poor": 0,
-            "scored_excellent": 0,
-            "nonstandard_prs": 0,
-            "review_prs": 0
-          },
-          {
-            "name": "YueGuoDora",
-            "submit_prs": 1,
-            "submit_lines": 65,
-            "received_reviews": 2,
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
@@ -2391,14 +2450,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -5783,14 +5842,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -8223,14 +8282,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -9708,14 +9767,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -11713,14 +11772,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -13373,14 +13432,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -15691,14 +15750,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -16527,14 +16586,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -17670,14 +17729,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -20339,14 +20398,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -23153,14 +23212,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -25648,14 +25707,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -26943,14 +27002,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -28854,14 +28913,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -30852,14 +30911,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -32639,14 +32698,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -34050,14 +34109,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -34638,14 +34697,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -35563,14 +35622,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -36579,14 +36638,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -37436,14 +37495,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -38440,14 +38499,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -39771,14 +39830,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -40390,14 +40449,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -41709,14 +41768,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -43235,14 +43294,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -45207,14 +45266,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -46531,14 +46590,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -47255,14 +47314,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -48106,14 +48165,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -48955,14 +49014,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -49247,14 +49306,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -50124,14 +50183,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -50683,14 +50742,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -51831,14 +51890,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -52422,14 +52481,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -52768,14 +52827,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -53705,14 +53764,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -54158,14 +54217,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -54980,14 +55039,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -55237,14 +55296,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -55514,14 +55573,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -56243,14 +56302,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       }
@@ -56335,15 +56394,74 @@
           ]
         },
         "metrics": {
-          "mergedPrs": 27,
-          "lines": 157910,
-          "reviewComments": 113,
+          "mergedPrs": 28,
+          "lines": 157974,
+          "reviewComments": 119,
           "ratedPrs": 0,
           "averageScore": null,
           "poorPrs": 0,
           "excellentPrs": 0
         },
         "prs": [
+          {
+            "id": 1439,
+            "title": "[refactor] scripts cpu affinity",
+            "author": "YueGuoDora",
+            "mergedAt": "2026-12-05T17:30:39+08:00",
+            "lines": 64,
+            "reviews": 6,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "zhaowei1936",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1439",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "scripts/run_train.sh:6",
+                "body": "**缺少精度验证结果** 本 PR 修改了可能影响数值结果的代码路径，但 PR 描述中没有看到精度验证结果及精度是否正常的说明。 请参考 [精度对齐开发指南](../blob/master/docs/developer_guides/numerical_alignment.md) 完成精度验证， 并将验证结果（对齐目标、指标数值、是否满足阈值）写入 PR 描述。 问题编号：R1439-001 <!-- pilot-issue:836:1 --> <!-- pilot-review:93ff6245fda845a6a1c748056e4ac6ce:1d5b5087eb768f1f668b6ce0 --> 审查版本：`cdb96a8587c08decb5bbde7bf5e248b12bff4cf5`",
+                "createdAt": "2026-11-30T22:48:28+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "scripts/run_train.sh:49",
+                "body": "一般(S2): 【文档同步】默认值改成 `1,turbo:auto` 后，`examples/deepseek_v4_1/readme.md:47` 仍写“A5 的 `CPU_AFFINITY_CONF` 应按主机拓扑覆盖”，`readme.md:5` 仍写 A5 脚本会“追加 CPU 亲和性”。按文档显式设成 `1,npuN:<range>`（不带 `turbo` 子项）会让亲和扩展直接关闭，等于把本 PR 的新默认值关掉。请同步这两处：说明默认值由 launcher 的 `1,turbo:auto` 自动探测提供，显式覆盖时需同时带 `turbo:auto`；并删掉 A5 包装层“追加 CPU 亲和性”的描述。 问题编号：R1439-002 <!-- pilot-issue:836:2 --> <!-- pilot-review:93ff6245fda845a6a1c748056e4ac6ce:ebd05fb59bea3d959a85e271 --> 审查版本：`cdb96a8587c08decb5bbde7bf5e248b12bff4cf5`",
+                "createdAt": "2026-11-30T22:48:30+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "scripts/run_train_multinodes.sh:27",
+                "body": "`examples/deepseek_v4/debug/deepseek_v4_pro_32p_cpt_4k_a5.sh:25` 也是调 `run_train_multinodes.sh`，里面漏删了无条件的 `export CPU_AFFINITY_CONF=1,npu0:288-311,...`。不删的话会把这里的 `1,turbo:auto` 顶掉、直接关掉亲和扩展，而且外面传环境变量也覆盖不了，建议和其他 A5 脚本一起删掉。",
+                "createdAt": "2026-12-01T13:03:25+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "examples/deepseek_v4_1/debug/deepseek_v4_1_flash_8p_cpt_4k_a5.sh:25",
+                "body": "V4.1 的 A5 脚本已经不再自己设 `CPU_AFFINITY_CONF` 了，`examples/deepseek_v4_1/readme.md` 的 L5（“追加 CPU 亲和性”）和 L47（“A5 的 `CPU_AFFINITY_CONF` 应按主机拓扑覆盖”）建议同步更新一下。不然用户照着旧文档写 `1,npu0:...`（没带 `turbo:auto`），`_parse_conf()` 会直接把亲和扩展关掉，早绑和主线程绑定都会失效。",
+                "createdAt": "2026-12-01T13:03:27+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "scripts/run_train.sh:49",
+                "body": "公共 launcher 默认切到 `1,turbo:auto` 会影响所有走 `run_train.sh` / `run_train_multinodes.sh` 的 A3/A5 入口，这里有两个点麻烦确认和补一下： 1. **非满卡场景**：`_assist_region()` 只有在 `len(domains) == world` 时才按卡的本地核域绑；比如 16 卡 A3 跑 8P debug 或 8 卡 A5 跑 4P 如果没设 `ASCEND_RT_VISIBLE_DEVICES`，会退回按 `world` 线性切全机核，可能跨 NUMA 甚至和同机其他任务争核。建议注明非满卡时要配合设置 `ASCEND_RT_VISIBLE_DEVICES`（或后续把 `_assist_region` 放宽到 `len(domains) >= world`）。 2. **实机验证**：PR 描述里目前只写了 `bash -n`，麻烦补一次 A5（最好含 A3）实际启动日志，确认能打出 `[affinity] mode=1, turbo=auto` 且命中 `npu-smi`/`dcmi` 拓扑源（没掉进 `fallback-range`），吞吐无回归。",
+                "createdAt": "2026-12-01T13:03:29+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "scripts/run_train.sh:49",
+                "body": "两个小建议（非阻塞）： 1. `examples/qwen3_6/run_qwen3_6_4k.sh:47` 直接起 `torchrun` 没走 `run_train.sh`，目前还是 `CPU_AFFINITY_CONF=${CPU_AFFINITY_CONF:-1}`，看下要不要顺手一起对齐成 `1,turbo:auto`。 2. `turbo:auto` 是仓内扩展参数，目前 `docs/` 里还没有说明，建议在 `run_train.sh` 和 `run_train_multinodes.sh` 对应行旁加一行简短注释，说明默认走自动拓扑绑核以及 `CPU_AFFINITY_CONF=1` 可退回原生行为。",
+                "createdAt": "2026-12-01T13:03:30+08:00"
+              }
+            ]
+          },
           {
             "id": 1481,
             "title": "Qwen4 0-Day 模型开箱支持",
@@ -57595,12 +57713,12 @@
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 42,
+            "review_comments": 44,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
             "nonstandard_prs": 0,
-            "review_prs": 13
+            "review_prs": 14
           },
           {
             "name": "xuyujun",
@@ -57610,12 +57728,12 @@
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 26,
+            "review_comments": 30,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
             "nonstandard_prs": 2,
-            "review_prs": 8
+            "review_prs": 9
           },
           {
             "name": "hitwdy",
@@ -57659,7 +57777,7 @@
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
-            "nonstandard_prs": 7,
+            "nonstandard_prs": 8,
             "review_prs": 2
           },
           {
@@ -57742,6 +57860,21 @@
             "submit_prs": 1,
             "submit_lines": 76,
             "received_reviews": 1,
+            "rated_prs": 0,
+            "poor_prs": 0,
+            "excellent_prs": 0,
+            "review_comments": 0,
+            "scored_prs": 0,
+            "scored_poor": 0,
+            "scored_excellent": 0,
+            "nonstandard_prs": 0,
+            "review_prs": 0
+          },
+          {
+            "name": "YueGuoDora",
+            "submit_prs": 1,
+            "submit_lines": 64,
+            "received_reviews": 6,
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
@@ -57919,14 +58052,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -65082,14 +65215,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -70933,14 +71066,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -79671,14 +79804,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -85949,14 +86082,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -88938,14 +89071,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -93108,14 +93241,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -97145,14 +97278,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -99814,14 +99947,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -101681,14 +101814,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -102681,14 +102814,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -103410,14 +103543,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       }
@@ -103502,15 +103635,74 @@
           ]
         },
         "metrics": {
-          "mergedPrs": 281,
-          "lines": 392283,
-          "reviewComments": 1089,
+          "mergedPrs": 282,
+          "lines": 392347,
+          "reviewComments": 1095,
           "ratedPrs": 49,
           "averageScore": 3.01,
           "poorPrs": 2,
           "excellentPrs": 6
         },
         "prs": [
+          {
+            "id": 1439,
+            "title": "[refactor] scripts cpu affinity",
+            "author": "YueGuoDora",
+            "mergedAt": "2026-12-05T17:30:39+08:00",
+            "lines": 64,
+            "reviews": 6,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "zhaowei1936",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1439",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "scripts/run_train.sh:6",
+                "body": "**缺少精度验证结果** 本 PR 修改了可能影响数值结果的代码路径，但 PR 描述中没有看到精度验证结果及精度是否正常的说明。 请参考 [精度对齐开发指南](../blob/master/docs/developer_guides/numerical_alignment.md) 完成精度验证， 并将验证结果（对齐目标、指标数值、是否满足阈值）写入 PR 描述。 问题编号：R1439-001 <!-- pilot-issue:836:1 --> <!-- pilot-review:93ff6245fda845a6a1c748056e4ac6ce:1d5b5087eb768f1f668b6ce0 --> 审查版本：`cdb96a8587c08decb5bbde7bf5e248b12bff4cf5`",
+                "createdAt": "2026-11-30T22:48:28+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "scripts/run_train.sh:49",
+                "body": "一般(S2): 【文档同步】默认值改成 `1,turbo:auto` 后，`examples/deepseek_v4_1/readme.md:47` 仍写“A5 的 `CPU_AFFINITY_CONF` 应按主机拓扑覆盖”，`readme.md:5` 仍写 A5 脚本会“追加 CPU 亲和性”。按文档显式设成 `1,npuN:<range>`（不带 `turbo` 子项）会让亲和扩展直接关闭，等于把本 PR 的新默认值关掉。请同步这两处：说明默认值由 launcher 的 `1,turbo:auto` 自动探测提供，显式覆盖时需同时带 `turbo:auto`；并删掉 A5 包装层“追加 CPU 亲和性”的描述。 问题编号：R1439-002 <!-- pilot-issue:836:2 --> <!-- pilot-review:93ff6245fda845a6a1c748056e4ac6ce:ebd05fb59bea3d959a85e271 --> 审查版本：`cdb96a8587c08decb5bbde7bf5e248b12bff4cf5`",
+                "createdAt": "2026-11-30T22:48:30+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "scripts/run_train_multinodes.sh:27",
+                "body": "`examples/deepseek_v4/debug/deepseek_v4_pro_32p_cpt_4k_a5.sh:25` 也是调 `run_train_multinodes.sh`，里面漏删了无条件的 `export CPU_AFFINITY_CONF=1,npu0:288-311,...`。不删的话会把这里的 `1,turbo:auto` 顶掉、直接关掉亲和扩展，而且外面传环境变量也覆盖不了，建议和其他 A5 脚本一起删掉。",
+                "createdAt": "2026-12-01T13:03:25+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "examples/deepseek_v4_1/debug/deepseek_v4_1_flash_8p_cpt_4k_a5.sh:25",
+                "body": "V4.1 的 A5 脚本已经不再自己设 `CPU_AFFINITY_CONF` 了，`examples/deepseek_v4_1/readme.md` 的 L5（“追加 CPU 亲和性”）和 L47（“A5 的 `CPU_AFFINITY_CONF` 应按主机拓扑覆盖”）建议同步更新一下。不然用户照着旧文档写 `1,npu0:...`（没带 `turbo:auto`），`_parse_conf()` 会直接把亲和扩展关掉，早绑和主线程绑定都会失效。",
+                "createdAt": "2026-12-01T13:03:27+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "scripts/run_train.sh:49",
+                "body": "公共 launcher 默认切到 `1,turbo:auto` 会影响所有走 `run_train.sh` / `run_train_multinodes.sh` 的 A3/A5 入口，这里有两个点麻烦确认和补一下： 1. **非满卡场景**：`_assist_region()` 只有在 `len(domains) == world` 时才按卡的本地核域绑；比如 16 卡 A3 跑 8P debug 或 8 卡 A5 跑 4P 如果没设 `ASCEND_RT_VISIBLE_DEVICES`，会退回按 `world` 线性切全机核，可能跨 NUMA 甚至和同机其他任务争核。建议注明非满卡时要配合设置 `ASCEND_RT_VISIBLE_DEVICES`（或后续把 `_assist_region` 放宽到 `len(domains) >= world`）。 2. **实机验证**：PR 描述里目前只写了 `bash -n`，麻烦补一次 A5（最好含 A3）实际启动日志，确认能打出 `[affinity] mode=1, turbo=auto` 且命中 `npu-smi`/`dcmi` 拓扑源（没掉进 `fallback-range`），吞吐无回归。",
+                "createdAt": "2026-12-01T13:03:29+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "scripts/run_train.sh:49",
+                "body": "两个小建议（非阻塞）： 1. `examples/qwen3_6/run_qwen3_6_4k.sh:47` 直接起 `torchrun` 没走 `run_train.sh`，目前还是 `CPU_AFFINITY_CONF=${CPU_AFFINITY_CONF:-1}`，看下要不要顺手一起对齐成 `1,turbo:auto`。 2. `turbo:auto` 是仓内扩展参数，目前 `docs/` 里还没有说明，建议在 `run_train.sh` 和 `run_train_multinodes.sh` 对应行旁加一行简短注释，说明默认走自动拓扑绑核以及 `CPU_AFFINITY_CONF=1` 可退回原生行为。",
+                "createdAt": "2026-12-01T13:03:30+08:00"
+              }
+            ]
+          },
           {
             "id": 1481,
             "title": "Qwen4 0-Day 模型开箱支持",
@@ -116190,12 +116382,12 @@
             "rated_prs": 4,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 446,
+            "review_comments": 450,
             "scored_prs": 28,
             "scored_poor": 1,
             "scored_excellent": 0,
             "nonstandard_prs": 44,
-            "review_prs": 117
+            "review_prs": 118
           },
           {
             "name": "Messi8",
@@ -116205,12 +116397,12 @@
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 252,
+            "review_comments": 254,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
             "nonstandard_prs": 0,
-            "review_prs": 109
+            "review_prs": 110
           },
           {
             "name": "zhaowei1936",
@@ -116224,7 +116416,7 @@
             "scored_prs": 6,
             "scored_poor": 0,
             "scored_excellent": 2,
-            "nonstandard_prs": 26,
+            "nonstandard_prs": 27,
             "review_prs": 18
           },
           {
@@ -116423,6 +116615,21 @@
             "review_prs": 0
           },
           {
+            "name": "YueGuoDora",
+            "submit_prs": 6,
+            "submit_lines": 2459,
+            "received_reviews": 30,
+            "rated_prs": 1,
+            "poor_prs": 0,
+            "excellent_prs": 1,
+            "review_comments": 3,
+            "scored_prs": 0,
+            "scored_poor": 0,
+            "scored_excellent": 0,
+            "nonstandard_prs": 0,
+            "review_prs": 1
+          },
+          {
             "name": "NoGood",
             "submit_prs": 8,
             "submit_lines": 5260,
@@ -116436,21 +116643,6 @@
             "scored_excellent": 0,
             "nonstandard_prs": 0,
             "review_prs": 0
-          },
-          {
-            "name": "YueGuoDora",
-            "submit_prs": 5,
-            "submit_lines": 2395,
-            "received_reviews": 24,
-            "rated_prs": 1,
-            "poor_prs": 0,
-            "excellent_prs": 1,
-            "review_comments": 3,
-            "scored_prs": 0,
-            "scored_poor": 0,
-            "scored_excellent": 0,
-            "nonstandard_prs": 0,
-            "review_prs": 1
           },
           {
             "name": "zhangjianshe",
@@ -117144,14 +117336,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -134193,14 +134385,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -144398,14 +144590,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -147473,14 +147665,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       }
@@ -147565,15 +147757,74 @@
           ]
         },
         "metrics": {
-          "mergedPrs": 591,
-          "lines": 1075519,
-          "reviewComments": 2412,
+          "mergedPrs": 592,
+          "lines": 1075583,
+          "reviewComments": 2418,
           "ratedPrs": 234,
           "averageScore": 3.0,
           "poorPrs": 23,
           "excellentPrs": 30
         },
         "prs": [
+          {
+            "id": 1439,
+            "title": "[refactor] scripts cpu affinity",
+            "author": "YueGuoDora",
+            "mergedAt": "2026-12-05T17:30:39+08:00",
+            "lines": 64,
+            "reviews": 6,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "zhaowei1936",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1439",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "scripts/run_train.sh:6",
+                "body": "**缺少精度验证结果** 本 PR 修改了可能影响数值结果的代码路径，但 PR 描述中没有看到精度验证结果及精度是否正常的说明。 请参考 [精度对齐开发指南](../blob/master/docs/developer_guides/numerical_alignment.md) 完成精度验证， 并将验证结果（对齐目标、指标数值、是否满足阈值）写入 PR 描述。 问题编号：R1439-001 <!-- pilot-issue:836:1 --> <!-- pilot-review:93ff6245fda845a6a1c748056e4ac6ce:1d5b5087eb768f1f668b6ce0 --> 审查版本：`cdb96a8587c08decb5bbde7bf5e248b12bff4cf5`",
+                "createdAt": "2026-11-30T22:48:28+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "scripts/run_train.sh:49",
+                "body": "一般(S2): 【文档同步】默认值改成 `1,turbo:auto` 后，`examples/deepseek_v4_1/readme.md:47` 仍写“A5 的 `CPU_AFFINITY_CONF` 应按主机拓扑覆盖”，`readme.md:5` 仍写 A5 脚本会“追加 CPU 亲和性”。按文档显式设成 `1,npuN:<range>`（不带 `turbo` 子项）会让亲和扩展直接关闭，等于把本 PR 的新默认值关掉。请同步这两处：说明默认值由 launcher 的 `1,turbo:auto` 自动探测提供，显式覆盖时需同时带 `turbo:auto`；并删掉 A5 包装层“追加 CPU 亲和性”的描述。 问题编号：R1439-002 <!-- pilot-issue:836:2 --> <!-- pilot-review:93ff6245fda845a6a1c748056e4ac6ce:ebd05fb59bea3d959a85e271 --> 审查版本：`cdb96a8587c08decb5bbde7bf5e248b12bff4cf5`",
+                "createdAt": "2026-11-30T22:48:30+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "scripts/run_train_multinodes.sh:27",
+                "body": "`examples/deepseek_v4/debug/deepseek_v4_pro_32p_cpt_4k_a5.sh:25` 也是调 `run_train_multinodes.sh`，里面漏删了无条件的 `export CPU_AFFINITY_CONF=1,npu0:288-311,...`。不删的话会把这里的 `1,turbo:auto` 顶掉、直接关掉亲和扩展，而且外面传环境变量也覆盖不了，建议和其他 A5 脚本一起删掉。",
+                "createdAt": "2026-12-01T13:03:25+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "examples/deepseek_v4_1/debug/deepseek_v4_1_flash_8p_cpt_4k_a5.sh:25",
+                "body": "V4.1 的 A5 脚本已经不再自己设 `CPU_AFFINITY_CONF` 了，`examples/deepseek_v4_1/readme.md` 的 L5（“追加 CPU 亲和性”）和 L47（“A5 的 `CPU_AFFINITY_CONF` 应按主机拓扑覆盖”）建议同步更新一下。不然用户照着旧文档写 `1,npu0:...`（没带 `turbo:auto`），`_parse_conf()` 会直接把亲和扩展关掉，早绑和主线程绑定都会失效。",
+                "createdAt": "2026-12-01T13:03:27+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "scripts/run_train.sh:49",
+                "body": "公共 launcher 默认切到 `1,turbo:auto` 会影响所有走 `run_train.sh` / `run_train_multinodes.sh` 的 A3/A5 入口，这里有两个点麻烦确认和补一下： 1. **非满卡场景**：`_assist_region()` 只有在 `len(domains) == world` 时才按卡的本地核域绑；比如 16 卡 A3 跑 8P debug 或 8 卡 A5 跑 4P 如果没设 `ASCEND_RT_VISIBLE_DEVICES`，会退回按 `world` 线性切全机核，可能跨 NUMA 甚至和同机其他任务争核。建议注明非满卡时要配合设置 `ASCEND_RT_VISIBLE_DEVICES`（或后续把 `_assist_region` 放宽到 `len(domains) >= world`）。 2. **实机验证**：PR 描述里目前只写了 `bash -n`，麻烦补一次 A5（最好含 A3）实际启动日志，确认能打出 `[affinity] mode=1, turbo=auto` 且命中 `npu-smi`/`dcmi` 拓扑源（没掉进 `fallback-range`），吞吐无回归。",
+                "createdAt": "2026-12-01T13:03:29+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "scripts/run_train.sh:49",
+                "body": "两个小建议（非阻塞）： 1. `examples/qwen3_6/run_qwen3_6_4k.sh:47` 直接起 `torchrun` 没走 `run_train.sh`，目前还是 `CPU_AFFINITY_CONF=${CPU_AFFINITY_CONF:-1}`，看下要不要顺手一起对齐成 `1,turbo:auto`。 2. `turbo:auto` 是仓内扩展参数，目前 `docs/` 里还没有说明，建议在 `run_train.sh` 和 `run_train_multinodes.sh` 对应行旁加一行简短注释，说明默认走自动拓扑绑核以及 `CPU_AFFINITY_CONF=1` 可退回原生行为。",
+                "createdAt": "2026-12-01T13:03:30+08:00"
+              }
+            ]
+          },
           {
             "id": 1481,
             "title": "Qwen4 0-Day 模型开箱支持",
@@ -176149,12 +176400,12 @@
             "rated_prs": 28,
             "poor_prs": 0,
             "excellent_prs": 2,
-            "review_comments": 704,
+            "review_comments": 708,
             "scored_prs": 89,
             "scored_poor": 11,
             "scored_excellent": 4,
             "nonstandard_prs": 76,
-            "review_prs": 217
+            "review_prs": 218
           },
           {
             "name": "depeng1994",
@@ -176194,12 +176445,12 @@
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 309,
+            "review_comments": 311,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
             "nonstandard_prs": 0,
-            "review_prs": 153
+            "review_prs": 154
           },
           {
             "name": "zhaowei1936",
@@ -176213,7 +176464,7 @@
             "scored_prs": 22,
             "scored_poor": 1,
             "scored_excellent": 3,
-            "nonstandard_prs": 33,
+            "nonstandard_prs": 34,
             "review_prs": 32
           },
           {
@@ -176368,9 +176619,9 @@
           },
           {
             "name": "YueGuoDora",
-            "submit_prs": 11,
-            "submit_lines": 7808,
-            "received_reviews": 66,
+            "submit_prs": 12,
+            "submit_lines": 7872,
+            "received_reviews": 72,
             "rated_prs": 7,
             "poor_prs": 1,
             "excellent_prs": 2,
@@ -177568,14 +177819,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       },
@@ -190535,14 +190786,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       }
@@ -190627,15 +190878,74 @@
           ]
         },
         "metrics": {
-          "mergedPrs": 885,
-          "lines": 1347744,
-          "reviewComments": 3228,
+          "mergedPrs": 886,
+          "lines": 1347808,
+          "reviewComments": 3234,
           "ratedPrs": 444,
           "averageScore": 3.01,
           "poorPrs": 33,
           "excellentPrs": 68
         },
         "prs": [
+          {
+            "id": 1439,
+            "title": "[refactor] scripts cpu affinity",
+            "author": "YueGuoDora",
+            "mergedAt": "2026-12-05T17:30:39+08:00",
+            "lines": 64,
+            "reviews": 6,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "zhaowei1936",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1439",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "scripts/run_train.sh:6",
+                "body": "**缺少精度验证结果** 本 PR 修改了可能影响数值结果的代码路径，但 PR 描述中没有看到精度验证结果及精度是否正常的说明。 请参考 [精度对齐开发指南](../blob/master/docs/developer_guides/numerical_alignment.md) 完成精度验证， 并将验证结果（对齐目标、指标数值、是否满足阈值）写入 PR 描述。 问题编号：R1439-001 <!-- pilot-issue:836:1 --> <!-- pilot-review:93ff6245fda845a6a1c748056e4ac6ce:1d5b5087eb768f1f668b6ce0 --> 审查版本：`cdb96a8587c08decb5bbde7bf5e248b12bff4cf5`",
+                "createdAt": "2026-11-30T22:48:28+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "scripts/run_train.sh:49",
+                "body": "一般(S2): 【文档同步】默认值改成 `1,turbo:auto` 后，`examples/deepseek_v4_1/readme.md:47` 仍写“A5 的 `CPU_AFFINITY_CONF` 应按主机拓扑覆盖”，`readme.md:5` 仍写 A5 脚本会“追加 CPU 亲和性”。按文档显式设成 `1,npuN:<range>`（不带 `turbo` 子项）会让亲和扩展直接关闭，等于把本 PR 的新默认值关掉。请同步这两处：说明默认值由 launcher 的 `1,turbo:auto` 自动探测提供，显式覆盖时需同时带 `turbo:auto`；并删掉 A5 包装层“追加 CPU 亲和性”的描述。 问题编号：R1439-002 <!-- pilot-issue:836:2 --> <!-- pilot-review:93ff6245fda845a6a1c748056e4ac6ce:ebd05fb59bea3d959a85e271 --> 审查版本：`cdb96a8587c08decb5bbde7bf5e248b12bff4cf5`",
+                "createdAt": "2026-11-30T22:48:30+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "scripts/run_train_multinodes.sh:27",
+                "body": "`examples/deepseek_v4/debug/deepseek_v4_pro_32p_cpt_4k_a5.sh:25` 也是调 `run_train_multinodes.sh`，里面漏删了无条件的 `export CPU_AFFINITY_CONF=1,npu0:288-311,...`。不删的话会把这里的 `1,turbo:auto` 顶掉、直接关掉亲和扩展，而且外面传环境变量也覆盖不了，建议和其他 A5 脚本一起删掉。",
+                "createdAt": "2026-12-01T13:03:25+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "examples/deepseek_v4_1/debug/deepseek_v4_1_flash_8p_cpt_4k_a5.sh:25",
+                "body": "V4.1 的 A5 脚本已经不再自己设 `CPU_AFFINITY_CONF` 了，`examples/deepseek_v4_1/readme.md` 的 L5（“追加 CPU 亲和性”）和 L47（“A5 的 `CPU_AFFINITY_CONF` 应按主机拓扑覆盖”）建议同步更新一下。不然用户照着旧文档写 `1,npu0:...`（没带 `turbo:auto`），`_parse_conf()` 会直接把亲和扩展关掉，早绑和主线程绑定都会失效。",
+                "createdAt": "2026-12-01T13:03:27+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "scripts/run_train.sh:49",
+                "body": "公共 launcher 默认切到 `1,turbo:auto` 会影响所有走 `run_train.sh` / `run_train_multinodes.sh` 的 A3/A5 入口，这里有两个点麻烦确认和补一下： 1. **非满卡场景**：`_assist_region()` 只有在 `len(domains) == world` 时才按卡的本地核域绑；比如 16 卡 A3 跑 8P debug 或 8 卡 A5 跑 4P 如果没设 `ASCEND_RT_VISIBLE_DEVICES`，会退回按 `world` 线性切全机核，可能跨 NUMA 甚至和同机其他任务争核。建议注明非满卡时要配合设置 `ASCEND_RT_VISIBLE_DEVICES`（或后续把 `_assist_region` 放宽到 `len(domains) >= world`）。 2. **实机验证**：PR 描述里目前只写了 `bash -n`，麻烦补一次 A5（最好含 A3）实际启动日志，确认能打出 `[affinity] mode=1, turbo=auto` 且命中 `npu-smi`/`dcmi` 拓扑源（没掉进 `fallback-range`），吞吐无回归。",
+                "createdAt": "2026-12-01T13:03:29+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "scripts/run_train.sh:49",
+                "body": "两个小建议（非阻塞）： 1. `examples/qwen3_6/run_qwen3_6_4k.sh:47` 直接起 `torchrun` 没走 `run_train.sh`，目前还是 `CPU_AFFINITY_CONF=${CPU_AFFINITY_CONF:-1}`，看下要不要顺手一起对齐成 `1,turbo:auto`。 2. `turbo:auto` 是仓内扩展参数，目前 `docs/` 里还没有说明，建议在 `run_train.sh` 和 `run_train_multinodes.sh` 对应行旁加一行简短注释，说明默认走自动拓扑绑核以及 `CPU_AFFINITY_CONF=1` 可退回原生行为。",
+                "createdAt": "2026-12-01T13:03:30+08:00"
+              }
+            ]
+          },
           {
             "id": 1481,
             "title": "Qwen4 0-Day 模型开箱支持",
@@ -231490,12 +231800,12 @@
             "rated_prs": 48,
             "poor_prs": 0,
             "excellent_prs": 7,
-            "review_comments": 986,
+            "review_comments": 990,
             "scored_prs": 143,
             "scored_poor": 15,
             "scored_excellent": 17,
             "nonstandard_prs": 94,
-            "review_prs": 309
+            "review_prs": 310
           },
           {
             "name": "lrwei0709",
@@ -231535,12 +231845,12 @@
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 309,
+            "review_comments": 311,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
             "nonstandard_prs": 0,
-            "review_prs": 153
+            "review_prs": 154
           },
           {
             "name": "panchao-gitcode",
@@ -231569,7 +231879,7 @@
             "scored_prs": 40,
             "scored_poor": 1,
             "scored_excellent": 7,
-            "nonstandard_prs": 41,
+            "nonstandard_prs": 42,
             "review_prs": 46
           },
           {
@@ -231813,6 +232123,21 @@
             "review_prs": 0
           },
           {
+            "name": "YueGuoDora",
+            "submit_prs": 13,
+            "submit_lines": 7894,
+            "received_reviews": 76,
+            "rated_prs": 8,
+            "poor_prs": 1,
+            "excellent_prs": 2,
+            "review_comments": 3,
+            "scored_prs": 0,
+            "scored_poor": 0,
+            "scored_excellent": 0,
+            "nonstandard_prs": 0,
+            "review_prs": 1
+          },
+          {
             "name": "rui-zhang",
             "submit_prs": 14,
             "submit_lines": 8498,
@@ -231821,21 +232146,6 @@
             "poor_prs": 1,
             "excellent_prs": 1,
             "review_comments": 1,
-            "scored_prs": 0,
-            "scored_poor": 0,
-            "scored_excellent": 0,
-            "nonstandard_prs": 0,
-            "review_prs": 1
-          },
-          {
-            "name": "YueGuoDora",
-            "submit_prs": 12,
-            "submit_lines": 7830,
-            "received_reviews": 70,
-            "rated_prs": 8,
-            "poor_prs": 1,
-            "excellent_prs": 2,
-            "review_comments": 3,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
@@ -233164,14 +233474,14 @@
           }
         ],
         "lastSync": {
-          "id": 179,
+          "id": 180,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-05T00:00:05.130144+08:00",
-          "finished_at": "2026-12-05T00:00:33.975516+08:00",
-          "window_start": "2026-12-04T00:00:00+08:00",
-          "window_end": "2026-12-05T00:00:00+08:00",
+          "started_at": "2026-12-06T00:00:06.094259+08:00",
+          "finished_at": "2026-12-06T00:00:12.367462+08:00",
+          "window_start": "2026-12-05T00:00:00+08:00",
+          "window_end": "2026-12-06T00:00:00+08:00",
           "status": "success",
-          "pr_count": 7,
+          "pr_count": 1,
           "error": null
         }
       }
