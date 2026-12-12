@@ -157,15 +157,276 @@
           ]
         },
         "metrics": {
-          "mergedPrs": 39,
-          "lines": 33009,
-          "reviewComments": 249,
-          "ratedPrs": 19,
+          "mergedPrs": 42,
+          "lines": 35700,
+          "reviewComments": 278,
+          "ratedPrs": 20,
           "averageScore": 3.05,
           "poorPrs": 2,
           "excellentPrs": 3
         },
         "prs": [
+          {
+            "id": 1545,
+            "title": "[feat][perf] Support compiled NovaSwap activation offload, pinned slab cache and Muon swap config",
+            "author": "hitwdy",
+            "mergedAt": "2026-12-12T14:55:45+08:00",
+            "lines": 1034,
+            "reviews": 12,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "zhaowei1936",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1545",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/config/configs.py:413",
+                "body": "[P1] `TrainingConfig.__post_init__` 未调用基类 `__post_init__`，会静默跳过上游字段校验 同文件 `ParallelismConfig.__post_init__` 显式调用了 `_BaseParallelismConfig.__post_init__(self)`，而此处覆写 `__post_init__` 后未调用基类方法；若上游 `_BaseTrainingConfig` 定义了 `__post_init__`（例如后续版本对 `num_tokens_per_microbatch_per_dp_rank` / `max_context_length` 的校验），所有上游校验都会被静默屏蔽。建议在方法开头补充 `if hasattr(_BaseTrainingConfig, \"__post_init__\"): _BaseTrainingConfig.__post_init__(self)`。",
+                "createdAt": "2026-12-11T17:27:16+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/cpu_offload/activation_offload.py:269",
+                "body": "[P2] `skip_last_layers=0` 时遗漏挂载 `_attach_backward_prefetch`，反向首拍预取静默失效 目前 `_attach_backward_prefetch(out)` 仅在 `if _skip:` 分支内调用；当用户配置合法值 `--training.activation-offload-skip-last-layers=0` 时，最后一层（`_is_last=True`）走的是非 `_skip` 分支，导致 `loss` / `lm_head` 反向阶段不会预取最后一层已卸载的激活，进入该层 `unpack` 时会同步空等 H2D。 建议在 `self._finish_group(group, output)` 之后同样补充 `if _is_last: self._attach_backward_prefetch(output)`。",
+                "createdAt": "2026-12-11T17:27:17+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/override/common/optimizer.py:1456",
+                "body": "[P2] `HostSparseOptimizerStateSwapContainer.Config` 破坏继承契约，且 `swap_optimizer` 在 `enable_cpu_offload` 下静默忽略 Muon 参数 1. 此处移除了 `OptimizerStateSwapContainer.Config` 基类后，`isinstance(cfg, OptimizerStateSwapContainer.Config)` 对 `HostSparseOptimizerStateSwapContainer.Config` 变为 `False`；建议参照同文件 `CpuOffloadHostSparseNpuStateOptimizersContainer.Config` 补写明确 docstring 警示调用方，并补充对 `HostSparseOptimizersContainer.Config` 派生及 `_MuonSwapAdapter` 参数生效的验证。 2. 下方 `swap_optimizer` 在 `getattr(cfg, \"_cpu_offload\", False)` 为真时直接 `return cpu_offload(cfg)`，若用户同时显式传入了 `muon_swap_resident_groups` 或 `muon_swap_group_max_mb`，两项配置会被静默忽略且无任何提示；建议按仓库规范记录 warning（或显式报错提示两者互斥）。",
+                "createdAt": "2026-12-11T17:27:19+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/torchtitan/trainer.py:281",
+                "body": "[P2] `PinnedCpuStorage.configure()` 与 `TrainerEx` 存在跨实例状态残留及 `slab_default_bytes` 不一致 1. 此处使用 `if pinned_cache_gb != 0:` 守卫，导致同进程内若前一个 `TrainerEx` 设置过非零缓存，后续设置 `novaswap_pinned_cache_gb=0`（明确文档化为“关闭缓存”）的 `TrainerEx` 无法将全局池重置回 `0`；此外该调用位于 `super().__init__(config)` 之后，若初始化期间已有 NovaSwap 分配则首批 slab 按旧配置创建。 2. `torchtitan_npu/extensions/novaswap/storage/pinned_cpu_memory_pool.py:86` 在 `cls._pool is not None` 且把 `max_cached_bytes` 调整为小于 `1 GiB` 的正数时，仅更新了 `cls._pool.max_cached_bytes`，未同步将 `cls._pool.slab_default_bytes` 收窄为 `min(base.slab_default_bytes, new_max)`（与 `_get_pool_unlocked` 新建池逻辑不一致）。",
+                "createdAt": "2026-12-11T17:27:20+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/cpu_offload/activation_offload.py:91",
+                "body": "[P3] 清理未使用的死属性 `self._total_installed_layers` `self._total_installed_layers` 仅在此处与 `_install_compiled` 中赋值，全文件无任何读取点，建议直接移除。",
+                "createdAt": "2026-12-11T17:27:21+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/cpu_offload/activation_offload.py:184",
+                "body": "[P3] 建议明确 `_record_excluded_ptrs` 对主隐藏态入参位置的约定 此处假设主激活总是以第一个位置参数 `args[0]` 传入，并将 `*args[1:]` 与 `*kwargs.values()` 全部加入 `excluded_ptrs`。若后续有 compiled block 以关键字参数传入主隐藏态（`args == ()`），该层激活会被静默跳过卸载；建议在 docstring/注释中注明该位置参数约定，或在 `not args` 时做相应保护。",
+                "createdAt": "2026-12-11T17:27:23+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/cpu_offload/activation_offload.py:432",
+                "body": "[P3] 历史 storage 异常保护讨论可顺手标记 Resolve 当前版本已将 `_has_compact_activation_storage(value)` 调整到 `excluded_ptrs` 指针查询之前并补充了回归单测，此前关于 storage 查询异常保护的未关闭行内讨论（`#209080945`）已实质闭环，建议顺手在页面点击 Resolve。",
+                "createdAt": "2026-12-11T17:27:24+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/override/common/optimizer.py:762",
+                "body": "[P1] `muon_swap_resident_groups=1` 在真实多步 `DistMuon` 训练中触发断言崩溃，且常驻组数上限未真正生效 当前 `_MuonSwapAdapter.__init__`（L762）与 `swap_optimizer`（L1435）显式接受 `muon_swap_resident_groups >= 1`，但存在两处行为与契约冲突： 1. **合法单组配置运行期崩溃**：`prepare_local`（L1192）在当前组仍处于 `H2D_WAITED`、尚未完成计算和 D2H 时即调用 `prefetch_successor` 预取下一组；当相邻两组总字节超过 `_resident_budget = 2 * resident_groups * group_max_bytes` 时，`_reserve`（L939–941）试图驱逐队首活组，直接触发 `AssertionError: Cannot evict a live Muon group`。 2. **常驻组数上限未受约束**：`_reserve` 仅按字节预算淘汰而不限制 `len(self._resident_groups)`，导致小分组场景下实际同时驻留组数远超声明的 `resident_groups`。 **真实模型复现结果**： - 8 卡 43 层 DeepSeek-V4 Flash（4K，`DistMuon`）：`muon_swap_resident_groups=1, muon_swap_group_max_mb=128` 第 1 步通过（峰值驻留 4 组），**第 2 步全 8 卡抛出 `AssertionError: Cannot evict a live Muon group`**；保持默认 `group_max_mb=512` 设 `resident_groups=1` 虽可跑通，但实测 **`max_resident_groups_seen=7`**（`1021.75 MiB`）。 - 2 卡 DeepSeek-V4：`resident_groups=1, group_max_mb=2` **第 1 步即抛同样断言**；仅改为 `resident_groups=2` 后 3 步通过且 TensorBoard 标量与关闭 swap bit-wise 一致（但仍驻留 4 组）。 **建议**：若需支持单组模式，请在 `_reserve` 中同时限制组数与字节预算，并在当前组活跃且无余量时延后预取（待当前组进入 D2H 后再恢复后继组）；若仅支持双缓冲，请显式拒绝 `< 2` 并同步澄清参数为字节预算而非严格组数上限。",
+                "createdAt": "2026-12-12T11:27:25+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/torchtitan/trainer.py:291",
+                "body": "[P1] 仅凭 `config.compile.enable` 选择编译态激活卸载，导致 3 类合法多卡/编译配置启动即崩溃 此处直接将 `compiled = config.compile.enable` 传入 `ActivationBoundaryOffload`，而 `_install_compiled`（`activation_offload.py:204-223`）只查找外层已编译的 `CheckpointWrapper` 或顶层 `layers` 块，未核对 `config.compile.components` 及模型实际编译包装形态。 **真实多卡训练启动复现**（以下 3 种合法配置均在初始化即抛 `ValueError: compiled activation offload requires at least one compiled transformer block`）： 1. DeepSeek-V4 `CP=2` + `FullAC` + `--compile.enable --compile.components model` + `--training.enable-activation-offload`（`deepseek_v4/parallelize.py` 为保护 CP 通信重算顺序采用先编译内层 block 再套 `CheckpointWrapper`，外层 wrapper 的 `_compiled_call_impl` 为 `None`）； 2. DeepSeek-V4 `--compile.enable --compile.components loss` + `FullAC` + `--training.enable-activation-offload`（仅编译 loss，模型层为 eager）； 3. DeepSeek-V4.1 在 A3 `CP=2` 下开启 `--compile.enable` + `--training.enable-activation-offload`（`skip_compile_under_cp()` 局部关闭模型编译并打印 warning，但外部 `config.compile.enable` 仍为 `True`）。 **建议**：同时检查 `\"model\" in config.compile.components` 与模型实际包装结果；当外层仍是 eager `CheckpointWrapper` 或模型未实际编译时，自动复用/回退 eager 边界卸载路径（避免颠倒 DeepSeek-V4 CP 的 AC/compile 包装顺序）。",
+                "createdAt": "2026-12-12T11:27:27+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/cpu_offload/activation_offload.py:488",
+                "body": "[P2] `activation_offload_prefetch_depth` 默认值 `2` 无条件作用于 eager 路径，导致既有 eager 卸载任务静默多预取一组并抬升峰值显存 `configs.py:350` 将 `activation_offload_prefetch_depth` 描述为编译态反向参数（默认 `2`），但此处 `unpack()` 未区分 `self.compiled`，导致已有 eager `--training.enable-activation-offload` 任务在未修改任何参数时，首次 `WAIT_DEVICE` 前预取组数由基线 `0.3.0` 的 `1` 组变为 `2` 组。 **真实模型 A/B 实测**（eager `FullAC`）： - 8 卡 43 层 DeepSeek-V4 Flash（4K，单层边界激活 `128.0 MiB`）：基线 `0.3.0` 首次等待前提交 `['42', '41']`，峰值显存 **`39.84 GiB`**；本 PR 默认提交 **`['42', '41', '40']`**，峰值显存升至 **`39.96 GiB`（`+0.12 GiB`）**；显式传入 `--training.activation-offload-prefetch-depth 1` 后恢复为 `['42', '41']` 与 `39.84 GiB`。 - 2 卡 DeepSeek-V4（4K 确定性）同样复现峰值显存 `+0.02 GiB` 回升；外推至 64K 序列时单层边界激活约 `2 GiB`，既有 eager 长序列任务将无感知多占约 `2 GiB` 显存。 **建议**：保持 eager 默认预取深度为 `1`、compiled 默认为 `2`（例如配置默认值设为 `None` 按实际模式解析），确保既有 eager 任务零显存与调度回归，并同步校正 `configs.py` docstring。",
+                "createdAt": "2026-12-12T11:27:28+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/cpu_offload/activation_offload.py:264",
+                "body": "[P2] 编译块外层挂载 `saved_tensors_hooks` 后，原样返回驻留的未卸载张量缺少原生原地修改版本检查 当 `pack()` 对排除项（参数/buffer/共享输入）、过小张量、重复张量或输出别名等未卸载张量直接原样返回 `value` 时，PyTorch 原生 `SavedVariable` 的 version counter 校验会被绕过；若后续逻辑在前向后、反向前原地修改该共享张量，反向不会报错而是静默计算出错误梯度。 **实测边界说明**：在 8 卡 43 层 DeepSeek-V4 Flash（2 步审计 `raw_packed=3058`）及 2 卡确定性对照中，当前默认 DeepSeek-V4 训练实测为 `0` 次版本漂移且 TensorBoard 标量 bit-wise 一致；该机制在基线 `0.3.0` eager 卸载中亦已存在，但本 PR 将 hook 覆盖范围扩大到了编译块全部跨前后向 saved tensor。 **建议**：在 `pack()` 返回驻留未卸载张量时（涵盖非候选、重复及输出别名路径）使用轻量包装记录 `(value.detach(), value._version)`，并在 `unpack()` 返回前校验 `tensor._version == saved_version`（不一致则显式抛出 `RuntimeError`），低成本补齐 eager 与 compiled 路径的原地修改安全兜底。",
+                "createdAt": "2026-12-12T11:27:30+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "tests/unit_tests/extensions/cpu_offload/test_activation_offload.py:533",
+                "body": "[P2] 补齐回归单测覆盖、隔离全局 RNG，并修正 PR 描述笔误与特性文档同步 1. **测试替换过重与全局状态污染**：本用例在 L533 整体替换了 `sched._candidate` 为 `_cpu_cand`，未端到端经过生产筛选逻辑（建议减少替换并显式断言具体排除对象）；同时 L501 调用了全局 `torch.manual_seed(0)` 但未恢复 RNG 状态。 2. **缺失关键边界回归用例**：结合上述修复，建议补充以下单测： - 驻留未卸载共享输入原地改写报版本错误 + 无改写正常反向对照； - `CP>1` 先编译内层再包 `FullAC` 及仅编译 `loss` 时的回退安装测试； - 至少 3 层 eager 模式下断言首次 `WAIT_DEVICE` 前仅提交本组与前一组 H2D； - 在 `tests/unit_tests/override/common/test_swap_optimizer.py` 中补充 `DistMuon` 多步、大小分组、单组/双组常驻上限测试（当前 Muon 配置断言放在本文件中）。 3. **描述与文档核对**：PR 描述“如何测试”中的 `test_optimizer_swap.py` 存在文件名笔误（实际为 `test_swap_optimizer.py`）；同时建议在 `docs/feature_guides/activation_offload.md` 与 `docs/feature_guides/muon_optimizer.md` 同步补充编译态激活卸载、预取默认值、锁页缓存及 Muon 窗口配置说明。",
+                "createdAt": "2026-12-12T11:27:32+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1542,
+            "title": "[perf] DeepSeek-V4/V4.1 CP single-gather cmp_k/idx_k and fast CPU metadata",
+            "author": "hitwdy",
+            "mergedAt": "2026-12-12T14:55:19+08:00",
+            "lines": 954,
+            "reviews": 9,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "zhaowei1936",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1542",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/patches/torchtitan/models/common/attention_metadata.py:177",
+                "body": "[P3] 当前 `if not enabled: yield; return` 会在外层已开启 `defer_global_aicpu_metadata(True)` 时导致内层 `defer_global_aicpu_metadata(False)` 无法覆盖（`should_defer_global_aicpu_metadata()` 仍返回 `True`）。 建议直接统一写为： ```python token = _DEFER_GLOBAL_AICPU_METADATA.set(bool(enabled)) try: yield finally: _DEFER_GLOBAL_AICPU_METADATA.reset(token) ```",
+                "createdAt": "2026-12-11T20:06:58+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/models/deepseek_v4/context_parallel.py:298",
+                "body": "[P2] `ContextParallelIndexer41.forward`（L298-L337）复制了 `Indexer41.forward`（`torchtitan_npu/models/deepseek_v4_1/indexer.py:479-512`）的整个 `FULL` 分支逻辑（`k_norm(wk(latent))`、`rope`、`wq_b(qr)`、`weights_proj` 缩放及 `inner_indexer` 调用），后续修改父类前向时 CP 路径容易静默漂移。 另外，此处未像 `ContextParallelCompressor41.forward`（L249）那样判断 `xchg is not None` 即触发 `_gather_cp_replicated`，两侧边界条件也不对称。 建议在 `Indexer41` 中抽取 `_project_index_keys(...)` 保护方法，`ContextParallelIndexer41` 仅覆写 key 投影 + 单次 gather + 重排，其余 query / weights / `inner_indexer` 复用父类实现。",
+                "createdAt": "2026-12-11T20:07:33+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/models/deepseek_v4/context_parallel.py:258",
+                "body": "[P2] 开启 `--extension.quantization.enable-sparse-attention-quantization` 时，`QuantCompressor.forward`（`torchao_npu/quantized_modules/deepseek_v4_1/compressor.py`）是在原 `forward`（即此处的 `ContextParallelCompressor41.forward`）返回**之后**再调用 `fake_quantize_mx_bf16(main_kv)`。 改造前量化输入是本卡分片 `[1, N_local, D]`；本 PR 提前在此处 gather 为全局 `[1, N_global, D]` 后，每张 CP 卡会对全序列重复执行 `CP×` 的 `kv_compress_epilog_v2`/`dequantize_mx_bf16` 计算与临时 `cache`/`slots` 分配（虽因逐行量化+直通 STE 数值等价，但 `CP=8` 放大 8 倍、`CP=128` 放大 128 倍）。 建议评估将伪量化前移到 local pooling 之后、CP gather 之前，或明确标注该协同限制。",
+                "createdAt": "2026-12-11T20:07:34+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/models/deepseek_v4/context_parallel.py:368",
+                "body": "[P2] 将 `cmp_k`/`idx_k` 的跨层传递由 `cp=S(1)`（`1/CP`）改为 `cp=R`（全序列）后，源头层至最后复用层之间的前向驻留与反向 `dcmp_k`/`didx_k` 梯度累积均按全序列长度占用显存。 64K `CP=8` 场景下收益大于开销，但在 `512K`/`1M` + `CP=64/128` 超长序列下单个 `ratio=1` 源层组前向 + 反向缓冲即达数 GiB 级。建议在此处注释中补充说明该显存权衡，并在超长序列回归时关注显存水位。",
+                "createdAt": "2026-12-11T20:07:35+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/override/deepseek_v4/asc_metadata.py:163",
+                "body": "[P2] 量化元数据路径尚未协同接入 `should_defer_global_aicpu_metadata()`： 1. V4.1 量化元数据 `_V41QuantAttentionMetadata.build_aicpu_metadata`（`torchtitan_npu/extensions/adaptor/torchao/components/deepseek_v4_1.py:173-206`）未判断该标记，CP 下仍会构建并丢弃全局 AICPU 元数据； 2. V4 量化元数据 `QuantV4Metadata.build_aicpu_metadata` 会先调此处 `AscV4Metadata.build_aicpu_metadata`（被延后，跳过 L181 的 `cmp_tokens == 0` 校验与 A3 workaround），随后仍无条件调用全局 `quant_lightning_indexer_metadata(asc, ...)`，既浪费一次全局构图，也在极短文档异常场景绕开了 Python `ValueError` 快速失败守卫。 建议同步适配量化元数据构建路径。",
+                "createdAt": "2026-12-11T20:07:36+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/models/deepseek_v4/context_parallel.py:40",
+                "body": "[P3] 本 PR 新增代码调用了两处已弃用接口： 1. 本行（及 L12）`all_gather_tensor_autograd` 运行时会触发 `FutureWarning`，建议改为 `all_gather_single_autograd`； 2. L253、L262、L323 的 `spmd.assert_local_type` 在 `spmd_types` 中已标注 deprecated，建议与 `torchtitan_npu/patches/torchtitan/models/common/aux_loss.py:90` 一致改用 `spmd.assert_type`。",
+                "createdAt": "2026-12-11T20:07:37+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/models/deepseek_v4/context_parallel.py:63",
+                "body": "[P3] 此处注释仍写 `per-peer numel()`，但下方已切换为带 `_SPLIT_SIZE_BIAS` 偏置的 `recv_split_sizes()` / `send_split_sizes()`（`size(0) - _SPLIT_SIZE_BIAS`），建议同步更新注释以免误导。",
+                "createdAt": "2026-12-11T20:07:38+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/models/deepseek_v4/metadata.py:247",
+                "body": "[P2] 请避免 CP=1 时按压缩比重复回传整行 `positions`。这里在 CP 分片前就会执行，V4.1 的 ratio 0、2、1 会对同一份输入做 3 次阻塞式 D2H。A5 单卡 64K、8 篇等长文档的独立建表微基准中，三种 ratio 合计耗时中位数从基线 0.816 ms 增至 1.398 ms。 请在 `Decoder.preprocess_inputs` 调用 `_get_attention_metadata` 时，根据 `parallel_dims.cp_enabled` 选择建表路径。CP=1 沿用原设备侧算法，CP>1 保留本 PR 的 CPU 算法。同一微批内对同一份 `positions` 只计算一次 `cu_seqlens` 和 `lengths`，各 ratio 独立派生压缩边界、余数和后端 metadata，退出本次构建时清理缓存。 按此方案验证，CP=1 的 64K 建表降至 0.329 ms，完整位置回传从 3 次降至 0 次。请补同总长、不同文档切分的连续两批回归，检查各 ratio 边界与基线一致且不跨批复用，并复测 CP=1 的 4K / 64K 耗时。",
+                "createdAt": "2026-12-12T10:56:15+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/models/deepseek_v4/context_parallel.py:270",
+                "body": "[P2] 请在这里和 L299 的 `idx_k_flat` 一起跳过恒等重排。单文档 `doc_chunk` 下各 rank 已持有连续的全局区间，gather 后顺序正确，`index_select` 仍会复制整行。A5 单卡按 1M、CP=128、ratio=1 生成 metadata 并模拟 BF16 gather 输出，主键和索引键的单次重排分别额外分配 1 GiB 和 256 MiB，直接复用原张量后两处新增分配均为 0。 请把“可本地池化”和“gather 后需要重排”分开判断。在 CPU 建表时识别恒等置换，保留本地池化和单次 gather，恒等时直接返回 gather 结果。不要只把 `cmp_gather_to_flat` 设成 `None`，否则 L249 会回退到 all-to-all，L289 也会切换位置来源。避免在 NPU 前向用 `torch.equal` 引入同步。 请覆盖单文档 `doc_chunk` 复用存储、多文档和单文档 `doc_zigzag` 仍正确重排、未对齐输入正常回退。若编译路径也启用该优化，请确认单文档与多文档交替时不会新增重编译。",
+                "createdAt": "2026-12-12T10:56:24+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1547,
+            "title": "[fix] DeepSeek-V4.1 Engram: bound Host sparse grad accumulation and chunk SparseAdam updates",
+            "author": "YueGuoDora",
+            "mergedAt": "2026-12-12T10:25:30+08:00",
+            "lines": 703,
+            "reviews": 8,
+            "score": 3.0,
+            "reviewer": "xuyujun",
+            "level": "达标",
+            "summary": "【MR评价】评价分数:3, 评价意见：根因定位准确，Host Engram 互斥分块稀疏梯度累积与 32k 行分块 `SparseAdam` 方案在保持 `SparseAdam` 类型、hooks 与 DCP 状态布局不变前提下显著降低 Host 内存峰值并提升 64k/CP8 吞吐；当前存在混入无关提交 `b25e178a`（`stat/needs-squash`）、`optimizer.py` `ruff format` 缺空行及部分重写路径单测缺口，需 rebase 去重、补齐单测并通过 CI 后合入。 编码规范遵守度：核心代码符合架构边界且无 ruff lint 告警，但 PR 混入已合入的 `checkpoint.py` 提交（2 commits 未 squash）、`optimizer.py` 顶层函数间缺少 1 个空行会导致 `ruff format` 失败，且标题偏分支名风格、CI 尚未运行； 代码设计：互斥有序块累积 + `profile_hook_step` 绑定分块 `SparseAdam` 与既有容器多继承体系兼容性好、解耦清晰；建议优化 `_accumulate_cpu_rows` 高累积下的 `u_vals[miss]` 重复拷贝、补齐 `consume_pending_grad_blocks` 能力探测并用 `pop()` 去除 `type: ignore`； DT质量：新增 CPU 单测扎实覆盖多微批累积、裁剪、分块更新对齐、零命中步与 hooks/`LRScheduler`，且附 12M 行基准与 8 卡 A5 实测；但重写的 `reduce_sparse_gradient_across_replicas` 与 `p.grad` 回退分支尚缺 UT 覆盖，新单测存在全局 `torch.manual_seed` 隔离瑕疵，建议补齐并补充 8 卡端到端 loss/grad_norm 对齐指标;",
+            "nonstandardReviewer": "",
+            "nonstandardReason": "",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1547",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/torchtitan/components/checkpoint.py:43",
+                "body": "[P1] PR 混入了已合入的无关提交 `b25e178a`（`stat/needs-squash`），且尚未运行 CI 当前 PR 包含 2 个提交，其中 `b25e178adadf`（修改本文件 `verify_hash_manifest` 注释）已通过 `!1452` （`5d79d1c3`）合入 `0.3.0` 分支，属于无关改动并触发了 `stat/needs-squash` 标签。请基于最新 `0.3.0`（`9303dc54`）rebase，剔除该无关提交与 `checkpoint.py` 改动并 squash 为单 commit，推送后评论 `/compile` 通过完整 CI。",
+                "createdAt": "2026-12-11T12:07:39+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/torchtitan/components/optimizer/optimizer.py:414",
+                "body": "[P2] `HostSparseOptimizersContainer.step()` 缺少 `consume_pending_grad_blocks` 能力探测，与同类回退协议不一致 前文 `_table_has_pending_grad` 与 `_sparse_grad_squared_norm` 均通过 `getattr(..., None)` 对仅实现旧 `pending_sparse_grad()` 协议的自定义/stub 表做了兼容回退；但此处 `table_by_param` 无条件收入所有 `uses_host_offload=True` 的表并计入 `chunked_params`，随后 `_chunked_sparse_adam_step` 直接调用 `table.consume_pending_grad_blocks()`，若遇到未实现分块接口的表会直接抛 `AttributeError`。建议仅将 `hasattr(table, \"consume_pending_grad_blocks\")` 的表纳入 `table_by_param`，其余表自然走现有的 `table.weight not in chunked_params` 兼容分支。",
+                "createdAt": "2026-12-11T12:07:41+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/models/deepseek_v4_1/engram/host.py:352",
+                "body": "[P2] `_accumulate_cpu_rows` 在高梯度累积下每次命中都会整块重拷贝未命中 `u_vals` 此处每命中一个历史块就执行 `u_vals = u_vals[miss]`。在 `grad_accum=32` 的长序列场景下，高频 n-gram 会导致后期微批几乎与全部历史块都有交集，单微批可能连续拷贝剩余未命中行多达 `grad_accum - 1` 次（每次百 MiB 级临时张量），增加 CPU 拷贝耗时与 `mimalloc` 分配抖动。 建议维护一个轻量布尔掩码 `alive = torch.ones(u_ids.numel(), dtype=torch.bool)`（或剩余索引），循环内只对当前命中子集执行 `b_vals.index_add_`，循环结束后仅切片拷贝一次 `u_ids[alive]` / `u_vals[alive]` 再追加。",
+                "createdAt": "2026-12-11T12:07:42+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/torchtitan/components/optimizer/optimizer.py:137",
+                "body": "[P3] 建议用 `pop()` 逐项释放块，消除 `# type: ignore[call-overload]` 此处 `blocks[bi] = None` 以及 `torchtitan_npu/models/deepseek_v4_1/engram/host.py:268-269` 的 `gathered_ids[replica] = None` / `gathered_values[replica] = None` 均向非 Optional 的 `list` 写入 `None` 并依赖 `# type: ignore[call-overload]`。改为 `blocks.reverse(); while blocks: b_ids, b_vals = blocks.pop()`（以及 `host.py` 中 `gathered_ids.pop(0)` / `gathered_values.pop(0)`）可保持相同的逐项顺序释放语义，同时彻底去除类型压制。",
+                "createdAt": "2026-12-11T12:07:43+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/models/deepseek_v4_1/engram/host.py:383",
+                "body": "[P3] `pending_sparse_grad_stats()` 在全仓无调用点与单测 新增的 `pending_sparse_grad_stats()` 在生产代码与测试中均无任何调用；若仅为本地基准调试辅助建议移除，若计划作为稳定观测接口保留，建议补充对应单测。",
+                "createdAt": "2026-12-11T12:07:45+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/torchtitan/components/optimizer/optimizer.py:94",
+                "body": "[P3] 建议优化 PR 标题、核对 Checklist 并补充 8 卡端到端 `loss` / `grad_norm` 对齐指标 1. 当前 PR 标题 `[fix] cp8-swap-engram-host-mem` 偏分支名风格，建议改为清晰的 commit 标题（例如 `[fix] DeepSeek-V4.1 Engram: bound Host sparse grad accumulation and chunk SparseAdam updates`）； 2. 本 PR 未涉及文档变更，Checklist 中「我已经更新了相应的文档」建议取消勾选以保持准确； 3. 精度验证已给出 5 步 CPU 对齐表，建议在 8 卡 A5 端到端实测表中顺带补一列修复前后的 `loss` / `grad_norm` 对比，使端到端无损证据更完整。",
+                "createdAt": "2026-12-11T12:07:46+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/extensions/torchtitan/components/optimizer/optimizer.py:220",
+                "body": "实际位置是 `torchtitan_npu/extensions/torchtitan/components/optimizer/optimizer.py:220-221`。 一般(S2): 【CI lint】新增函数 `_install_chunked_sparse_adam_step` 与后面的 `@torch.no_grad()` 之间少了一个空行。用仓库 pinned 的 ruff 0.14.14 按 `pyproject.toml` 对比：base 是「already formatted」，当前 head 被判为「Would reformat」。`.pre-commit-config.yaml` 的 `ruff-format` 钩子会对本文件执行格式化并因此失败（仓库规则要求完整 pre-commit 通过）。实际位置是 `optimizer.py:221`（空行处），在该处补一个空行即可。 问题编号：R1547-001 <!-- pilot-issue:944:1 --> <!-- pilot-review:1c14ca8bc5b14b57a739994a4b931a5f:3dbd47ab195b8be6cf66be9b --> 审查版本：`bb15bbf5020e897cfd71963f3e36d5c9ca5b98dc`",
+                "createdAt": "2026-12-11T12:34:47+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/extensions/torchtitan/components/optimizer/optimizer.py:177",
+                "body": "一般(S2): 【CI lint】这里直接访问了私有子模块 `torch.optim._functional.sparse_adam`，但没有显式 import。用仓库 pinned 的 pyrefly 0.45.1 + `pyproject.toml` 对比 base/head：base 没有该诊断，head 新增一条 `implicit-import` ERROR（配置里只有 `patches/**` 关闭了该诊断，本文件没有）。pre-commit 的 `pyrefly` 钩子对整个仓库执行，会因此报错。建议显式 `from torch.optim import _functional` 后再调用；另外该分支只在稀疏梯度 indices 维数不为 1 时才会走到，Host Engram 的 `1×nnz` 索引不会进入这里。 问题编号：R1547-002 <!-- pilot-issue:944:2 --> <!-- pilot-review:1c14ca8bc5b14b57a739994a4b931a5f:6ffb317f75320e8ad71555a1 --> 审查版本：`bb15bbf5020e897cfd71963f3e36d5c9ca5b98dc`",
+                "createdAt": "2026-12-11T12:34:49+08:00"
+              },
+              {
+                "type": "MR评价",
+                "author": "xuyujun",
+                "path": "",
+                "body": "【MR评价】评价分数:3, 评价意见：根因定位准确，Host Engram 互斥分块稀疏梯度累积与 32k 行分块 `SparseAdam` 方案在保持 `SparseAdam` 类型、hooks 与 DCP 状态布局不变前提下显著降低 Host 内存峰值并提升 64k/CP8 吞吐；当前存在混入无关提交 `b25e178a`（`stat/needs-squash`）、`optimizer.py` `ruff format` 缺空行及部分重写路径单测缺口，需 rebase 去重、补齐单测并通过 CI 后合入。 编码规范遵守度：核心代码符合架构边界且无 ruff lint 告警，但 PR 混入已合入的 `checkpoint.py` 提交（2 commits 未 squash）、`optimizer.py` 顶层函数间缺少 1 个空行会导致 `ruff format` 失败，且标题偏分支名风格、CI 尚未运行； 代码设计：互斥有序块累积 + `profile_hook_step` 绑定分块 `SparseAdam` 与既有容器多继承体系兼容性好、解耦清晰；建议优化 `_accumulate_cpu_rows` 高累积下的 `u_vals[miss]` 重复拷贝、补齐 `consume_pending_grad_blocks` 能力探测并用 `pop()` 去除 `type: ignore`； DT质量：新增 CPU 单测扎实覆盖多微批累积、裁剪、分块更新对齐、零命中步与 hooks/`LRScheduler`，且附 12M 行基准与 8 卡 A5 实测；但重写的 `reduce_sparse_gradient_across_replicas` 与 `p.grad` 回退分支尚缺 UT 覆盖，新单测存在全局 `torch.manual_seed` 隔离瑕疵，建议补齐并补充 8 卡端到端 loss/grad_norm 对齐指标;",
+                "createdAt": "2026-12-11T12:07:48+08:00"
+              }
+            ]
+          },
           {
             "id": 1526,
             "title": "[perf] isolate CP communication process group from DP/FSDP",
@@ -2718,12 +2979,12 @@
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 117,
-            "scored_prs": 19,
+            "review_comments": 144,
+            "scored_prs": 20,
             "scored_poor": 2,
             "scored_excellent": 3,
             "nonstandard_prs": 4,
-            "review_prs": 27
+            "review_prs": 30
           },
           {
             "name": "Messi8",
@@ -2733,12 +2994,12 @@
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 57,
+            "review_comments": 59,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
             "nonstandard_prs": 0,
-            "review_prs": 22
+            "review_prs": 23
           },
           {
             "name": "zhaowei1936",
@@ -2752,7 +3013,7 @@
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
-            "nonstandard_prs": 7,
+            "nonstandard_prs": 9,
             "review_prs": 8
           },
           {
@@ -2772,9 +3033,9 @@
           },
           {
             "name": "hitwdy",
-            "submit_prs": 6,
-            "submit_lines": 7277,
-            "received_reviews": 49,
+            "submit_prs": 8,
+            "submit_lines": 9265,
+            "received_reviews": 70,
             "rated_prs": 3,
             "poor_prs": 0,
             "excellent_prs": 1,
@@ -2816,6 +3077,21 @@
             "review_prs": 5
           },
           {
+            "name": "YueGuoDora",
+            "submit_prs": 3,
+            "submit_lines": 2784,
+            "received_reviews": 22,
+            "rated_prs": 2,
+            "poor_prs": 0,
+            "excellent_prs": 1,
+            "review_comments": 4,
+            "scored_prs": 0,
+            "scored_poor": 0,
+            "scored_excellent": 0,
+            "nonstandard_prs": 0,
+            "review_prs": 1
+          },
+          {
             "name": "MissingPompeii",
             "submit_prs": 2,
             "submit_lines": 145,
@@ -2839,21 +3115,6 @@
             "poor_prs": 0,
             "excellent_prs": 0,
             "review_comments": 7,
-            "scored_prs": 0,
-            "scored_poor": 0,
-            "scored_excellent": 0,
-            "nonstandard_prs": 0,
-            "review_prs": 1
-          },
-          {
-            "name": "YueGuoDora",
-            "submit_prs": 2,
-            "submit_lines": 2081,
-            "received_reviews": 14,
-            "rated_prs": 1,
-            "poor_prs": 0,
-            "excellent_prs": 1,
-            "review_comments": 4,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
@@ -3147,14 +3408,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -5533,14 +5794,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -8926,14 +9187,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -11367,14 +11628,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -12853,14 +13114,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -14859,14 +15120,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -16520,14 +16781,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -18839,14 +19100,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -19676,14 +19937,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -20820,14 +21081,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -23490,14 +23751,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -26305,14 +26566,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -28801,14 +29062,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -30097,14 +30358,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -32009,14 +32270,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -34008,14 +34269,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -35796,14 +36057,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -37208,14 +37469,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -37797,14 +38058,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -38723,14 +38984,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -39740,14 +40001,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -40598,14 +40859,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -41603,14 +41864,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -42935,14 +43196,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -43555,14 +43816,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -44875,14 +45136,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -46402,14 +46663,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -48375,14 +48636,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -49700,14 +49961,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -50425,14 +50686,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -51277,14 +51538,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -52127,14 +52388,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -52420,14 +52681,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -53298,14 +53559,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -53858,14 +54119,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -55007,14 +55268,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -55599,14 +55860,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -55946,14 +56207,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -56884,14 +57145,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -57338,14 +57599,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -58161,14 +58422,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -58419,14 +58680,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -58697,14 +58958,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -59427,14 +59688,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       }
@@ -59520,15 +59781,276 @@
           ]
         },
         "metrics": {
-          "mergedPrs": 67,
-          "lines": 190983,
-          "reviewComments": 368,
-          "ratedPrs": 19,
+          "mergedPrs": 70,
+          "lines": 193674,
+          "reviewComments": 397,
+          "ratedPrs": 20,
           "averageScore": 3.05,
           "poorPrs": 2,
           "excellentPrs": 3
         },
         "prs": [
+          {
+            "id": 1545,
+            "title": "[feat][perf] Support compiled NovaSwap activation offload, pinned slab cache and Muon swap config",
+            "author": "hitwdy",
+            "mergedAt": "2026-12-12T14:55:45+08:00",
+            "lines": 1034,
+            "reviews": 12,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "zhaowei1936",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1545",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/config/configs.py:413",
+                "body": "[P1] `TrainingConfig.__post_init__` 未调用基类 `__post_init__`，会静默跳过上游字段校验 同文件 `ParallelismConfig.__post_init__` 显式调用了 `_BaseParallelismConfig.__post_init__(self)`，而此处覆写 `__post_init__` 后未调用基类方法；若上游 `_BaseTrainingConfig` 定义了 `__post_init__`（例如后续版本对 `num_tokens_per_microbatch_per_dp_rank` / `max_context_length` 的校验），所有上游校验都会被静默屏蔽。建议在方法开头补充 `if hasattr(_BaseTrainingConfig, \"__post_init__\"): _BaseTrainingConfig.__post_init__(self)`。",
+                "createdAt": "2026-12-11T17:27:16+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/cpu_offload/activation_offload.py:269",
+                "body": "[P2] `skip_last_layers=0` 时遗漏挂载 `_attach_backward_prefetch`，反向首拍预取静默失效 目前 `_attach_backward_prefetch(out)` 仅在 `if _skip:` 分支内调用；当用户配置合法值 `--training.activation-offload-skip-last-layers=0` 时，最后一层（`_is_last=True`）走的是非 `_skip` 分支，导致 `loss` / `lm_head` 反向阶段不会预取最后一层已卸载的激活，进入该层 `unpack` 时会同步空等 H2D。 建议在 `self._finish_group(group, output)` 之后同样补充 `if _is_last: self._attach_backward_prefetch(output)`。",
+                "createdAt": "2026-12-11T17:27:17+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/override/common/optimizer.py:1456",
+                "body": "[P2] `HostSparseOptimizerStateSwapContainer.Config` 破坏继承契约，且 `swap_optimizer` 在 `enable_cpu_offload` 下静默忽略 Muon 参数 1. 此处移除了 `OptimizerStateSwapContainer.Config` 基类后，`isinstance(cfg, OptimizerStateSwapContainer.Config)` 对 `HostSparseOptimizerStateSwapContainer.Config` 变为 `False`；建议参照同文件 `CpuOffloadHostSparseNpuStateOptimizersContainer.Config` 补写明确 docstring 警示调用方，并补充对 `HostSparseOptimizersContainer.Config` 派生及 `_MuonSwapAdapter` 参数生效的验证。 2. 下方 `swap_optimizer` 在 `getattr(cfg, \"_cpu_offload\", False)` 为真时直接 `return cpu_offload(cfg)`，若用户同时显式传入了 `muon_swap_resident_groups` 或 `muon_swap_group_max_mb`，两项配置会被静默忽略且无任何提示；建议按仓库规范记录 warning（或显式报错提示两者互斥）。",
+                "createdAt": "2026-12-11T17:27:19+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/torchtitan/trainer.py:281",
+                "body": "[P2] `PinnedCpuStorage.configure()` 与 `TrainerEx` 存在跨实例状态残留及 `slab_default_bytes` 不一致 1. 此处使用 `if pinned_cache_gb != 0:` 守卫，导致同进程内若前一个 `TrainerEx` 设置过非零缓存，后续设置 `novaswap_pinned_cache_gb=0`（明确文档化为“关闭缓存”）的 `TrainerEx` 无法将全局池重置回 `0`；此外该调用位于 `super().__init__(config)` 之后，若初始化期间已有 NovaSwap 分配则首批 slab 按旧配置创建。 2. `torchtitan_npu/extensions/novaswap/storage/pinned_cpu_memory_pool.py:86` 在 `cls._pool is not None` 且把 `max_cached_bytes` 调整为小于 `1 GiB` 的正数时，仅更新了 `cls._pool.max_cached_bytes`，未同步将 `cls._pool.slab_default_bytes` 收窄为 `min(base.slab_default_bytes, new_max)`（与 `_get_pool_unlocked` 新建池逻辑不一致）。",
+                "createdAt": "2026-12-11T17:27:20+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/cpu_offload/activation_offload.py:91",
+                "body": "[P3] 清理未使用的死属性 `self._total_installed_layers` `self._total_installed_layers` 仅在此处与 `_install_compiled` 中赋值，全文件无任何读取点，建议直接移除。",
+                "createdAt": "2026-12-11T17:27:21+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/cpu_offload/activation_offload.py:184",
+                "body": "[P3] 建议明确 `_record_excluded_ptrs` 对主隐藏态入参位置的约定 此处假设主激活总是以第一个位置参数 `args[0]` 传入，并将 `*args[1:]` 与 `*kwargs.values()` 全部加入 `excluded_ptrs`。若后续有 compiled block 以关键字参数传入主隐藏态（`args == ()`），该层激活会被静默跳过卸载；建议在 docstring/注释中注明该位置参数约定，或在 `not args` 时做相应保护。",
+                "createdAt": "2026-12-11T17:27:23+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/cpu_offload/activation_offload.py:432",
+                "body": "[P3] 历史 storage 异常保护讨论可顺手标记 Resolve 当前版本已将 `_has_compact_activation_storage(value)` 调整到 `excluded_ptrs` 指针查询之前并补充了回归单测，此前关于 storage 查询异常保护的未关闭行内讨论（`#209080945`）已实质闭环，建议顺手在页面点击 Resolve。",
+                "createdAt": "2026-12-11T17:27:24+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/override/common/optimizer.py:762",
+                "body": "[P1] `muon_swap_resident_groups=1` 在真实多步 `DistMuon` 训练中触发断言崩溃，且常驻组数上限未真正生效 当前 `_MuonSwapAdapter.__init__`（L762）与 `swap_optimizer`（L1435）显式接受 `muon_swap_resident_groups >= 1`，但存在两处行为与契约冲突： 1. **合法单组配置运行期崩溃**：`prepare_local`（L1192）在当前组仍处于 `H2D_WAITED`、尚未完成计算和 D2H 时即调用 `prefetch_successor` 预取下一组；当相邻两组总字节超过 `_resident_budget = 2 * resident_groups * group_max_bytes` 时，`_reserve`（L939–941）试图驱逐队首活组，直接触发 `AssertionError: Cannot evict a live Muon group`。 2. **常驻组数上限未受约束**：`_reserve` 仅按字节预算淘汰而不限制 `len(self._resident_groups)`，导致小分组场景下实际同时驻留组数远超声明的 `resident_groups`。 **真实模型复现结果**： - 8 卡 43 层 DeepSeek-V4 Flash（4K，`DistMuon`）：`muon_swap_resident_groups=1, muon_swap_group_max_mb=128` 第 1 步通过（峰值驻留 4 组），**第 2 步全 8 卡抛出 `AssertionError: Cannot evict a live Muon group`**；保持默认 `group_max_mb=512` 设 `resident_groups=1` 虽可跑通，但实测 **`max_resident_groups_seen=7`**（`1021.75 MiB`）。 - 2 卡 DeepSeek-V4：`resident_groups=1, group_max_mb=2` **第 1 步即抛同样断言**；仅改为 `resident_groups=2` 后 3 步通过且 TensorBoard 标量与关闭 swap bit-wise 一致（但仍驻留 4 组）。 **建议**：若需支持单组模式，请在 `_reserve` 中同时限制组数与字节预算，并在当前组活跃且无余量时延后预取（待当前组进入 D2H 后再恢复后继组）；若仅支持双缓冲，请显式拒绝 `< 2` 并同步澄清参数为字节预算而非严格组数上限。",
+                "createdAt": "2026-12-12T11:27:25+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/torchtitan/trainer.py:291",
+                "body": "[P1] 仅凭 `config.compile.enable` 选择编译态激活卸载，导致 3 类合法多卡/编译配置启动即崩溃 此处直接将 `compiled = config.compile.enable` 传入 `ActivationBoundaryOffload`，而 `_install_compiled`（`activation_offload.py:204-223`）只查找外层已编译的 `CheckpointWrapper` 或顶层 `layers` 块，未核对 `config.compile.components` 及模型实际编译包装形态。 **真实多卡训练启动复现**（以下 3 种合法配置均在初始化即抛 `ValueError: compiled activation offload requires at least one compiled transformer block`）： 1. DeepSeek-V4 `CP=2` + `FullAC` + `--compile.enable --compile.components model` + `--training.enable-activation-offload`（`deepseek_v4/parallelize.py` 为保护 CP 通信重算顺序采用先编译内层 block 再套 `CheckpointWrapper`，外层 wrapper 的 `_compiled_call_impl` 为 `None`）； 2. DeepSeek-V4 `--compile.enable --compile.components loss` + `FullAC` + `--training.enable-activation-offload`（仅编译 loss，模型层为 eager）； 3. DeepSeek-V4.1 在 A3 `CP=2` 下开启 `--compile.enable` + `--training.enable-activation-offload`（`skip_compile_under_cp()` 局部关闭模型编译并打印 warning，但外部 `config.compile.enable` 仍为 `True`）。 **建议**：同时检查 `\"model\" in config.compile.components` 与模型实际包装结果；当外层仍是 eager `CheckpointWrapper` 或模型未实际编译时，自动复用/回退 eager 边界卸载路径（避免颠倒 DeepSeek-V4 CP 的 AC/compile 包装顺序）。",
+                "createdAt": "2026-12-12T11:27:27+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/cpu_offload/activation_offload.py:488",
+                "body": "[P2] `activation_offload_prefetch_depth` 默认值 `2` 无条件作用于 eager 路径，导致既有 eager 卸载任务静默多预取一组并抬升峰值显存 `configs.py:350` 将 `activation_offload_prefetch_depth` 描述为编译态反向参数（默认 `2`），但此处 `unpack()` 未区分 `self.compiled`，导致已有 eager `--training.enable-activation-offload` 任务在未修改任何参数时，首次 `WAIT_DEVICE` 前预取组数由基线 `0.3.0` 的 `1` 组变为 `2` 组。 **真实模型 A/B 实测**（eager `FullAC`）： - 8 卡 43 层 DeepSeek-V4 Flash（4K，单层边界激活 `128.0 MiB`）：基线 `0.3.0` 首次等待前提交 `['42', '41']`，峰值显存 **`39.84 GiB`**；本 PR 默认提交 **`['42', '41', '40']`**，峰值显存升至 **`39.96 GiB`（`+0.12 GiB`）**；显式传入 `--training.activation-offload-prefetch-depth 1` 后恢复为 `['42', '41']` 与 `39.84 GiB`。 - 2 卡 DeepSeek-V4（4K 确定性）同样复现峰值显存 `+0.02 GiB` 回升；外推至 64K 序列时单层边界激活约 `2 GiB`，既有 eager 长序列任务将无感知多占约 `2 GiB` 显存。 **建议**：保持 eager 默认预取深度为 `1`、compiled 默认为 `2`（例如配置默认值设为 `None` 按实际模式解析），确保既有 eager 任务零显存与调度回归，并同步校正 `configs.py` docstring。",
+                "createdAt": "2026-12-12T11:27:28+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/cpu_offload/activation_offload.py:264",
+                "body": "[P2] 编译块外层挂载 `saved_tensors_hooks` 后，原样返回驻留的未卸载张量缺少原生原地修改版本检查 当 `pack()` 对排除项（参数/buffer/共享输入）、过小张量、重复张量或输出别名等未卸载张量直接原样返回 `value` 时，PyTorch 原生 `SavedVariable` 的 version counter 校验会被绕过；若后续逻辑在前向后、反向前原地修改该共享张量，反向不会报错而是静默计算出错误梯度。 **实测边界说明**：在 8 卡 43 层 DeepSeek-V4 Flash（2 步审计 `raw_packed=3058`）及 2 卡确定性对照中，当前默认 DeepSeek-V4 训练实测为 `0` 次版本漂移且 TensorBoard 标量 bit-wise 一致；该机制在基线 `0.3.0` eager 卸载中亦已存在，但本 PR 将 hook 覆盖范围扩大到了编译块全部跨前后向 saved tensor。 **建议**：在 `pack()` 返回驻留未卸载张量时（涵盖非候选、重复及输出别名路径）使用轻量包装记录 `(value.detach(), value._version)`，并在 `unpack()` 返回前校验 `tensor._version == saved_version`（不一致则显式抛出 `RuntimeError`），低成本补齐 eager 与 compiled 路径的原地修改安全兜底。",
+                "createdAt": "2026-12-12T11:27:30+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "tests/unit_tests/extensions/cpu_offload/test_activation_offload.py:533",
+                "body": "[P2] 补齐回归单测覆盖、隔离全局 RNG，并修正 PR 描述笔误与特性文档同步 1. **测试替换过重与全局状态污染**：本用例在 L533 整体替换了 `sched._candidate` 为 `_cpu_cand`，未端到端经过生产筛选逻辑（建议减少替换并显式断言具体排除对象）；同时 L501 调用了全局 `torch.manual_seed(0)` 但未恢复 RNG 状态。 2. **缺失关键边界回归用例**：结合上述修复，建议补充以下单测： - 驻留未卸载共享输入原地改写报版本错误 + 无改写正常反向对照； - `CP>1` 先编译内层再包 `FullAC` 及仅编译 `loss` 时的回退安装测试； - 至少 3 层 eager 模式下断言首次 `WAIT_DEVICE` 前仅提交本组与前一组 H2D； - 在 `tests/unit_tests/override/common/test_swap_optimizer.py` 中补充 `DistMuon` 多步、大小分组、单组/双组常驻上限测试（当前 Muon 配置断言放在本文件中）。 3. **描述与文档核对**：PR 描述“如何测试”中的 `test_optimizer_swap.py` 存在文件名笔误（实际为 `test_swap_optimizer.py`）；同时建议在 `docs/feature_guides/activation_offload.md` 与 `docs/feature_guides/muon_optimizer.md` 同步补充编译态激活卸载、预取默认值、锁页缓存及 Muon 窗口配置说明。",
+                "createdAt": "2026-12-12T11:27:32+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1542,
+            "title": "[perf] DeepSeek-V4/V4.1 CP single-gather cmp_k/idx_k and fast CPU metadata",
+            "author": "hitwdy",
+            "mergedAt": "2026-12-12T14:55:19+08:00",
+            "lines": 954,
+            "reviews": 9,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "zhaowei1936",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1542",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/patches/torchtitan/models/common/attention_metadata.py:177",
+                "body": "[P3] 当前 `if not enabled: yield; return` 会在外层已开启 `defer_global_aicpu_metadata(True)` 时导致内层 `defer_global_aicpu_metadata(False)` 无法覆盖（`should_defer_global_aicpu_metadata()` 仍返回 `True`）。 建议直接统一写为： ```python token = _DEFER_GLOBAL_AICPU_METADATA.set(bool(enabled)) try: yield finally: _DEFER_GLOBAL_AICPU_METADATA.reset(token) ```",
+                "createdAt": "2026-12-11T20:06:58+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/models/deepseek_v4/context_parallel.py:298",
+                "body": "[P2] `ContextParallelIndexer41.forward`（L298-L337）复制了 `Indexer41.forward`（`torchtitan_npu/models/deepseek_v4_1/indexer.py:479-512`）的整个 `FULL` 分支逻辑（`k_norm(wk(latent))`、`rope`、`wq_b(qr)`、`weights_proj` 缩放及 `inner_indexer` 调用），后续修改父类前向时 CP 路径容易静默漂移。 另外，此处未像 `ContextParallelCompressor41.forward`（L249）那样判断 `xchg is not None` 即触发 `_gather_cp_replicated`，两侧边界条件也不对称。 建议在 `Indexer41` 中抽取 `_project_index_keys(...)` 保护方法，`ContextParallelIndexer41` 仅覆写 key 投影 + 单次 gather + 重排，其余 query / weights / `inner_indexer` 复用父类实现。",
+                "createdAt": "2026-12-11T20:07:33+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/models/deepseek_v4/context_parallel.py:258",
+                "body": "[P2] 开启 `--extension.quantization.enable-sparse-attention-quantization` 时，`QuantCompressor.forward`（`torchao_npu/quantized_modules/deepseek_v4_1/compressor.py`）是在原 `forward`（即此处的 `ContextParallelCompressor41.forward`）返回**之后**再调用 `fake_quantize_mx_bf16(main_kv)`。 改造前量化输入是本卡分片 `[1, N_local, D]`；本 PR 提前在此处 gather 为全局 `[1, N_global, D]` 后，每张 CP 卡会对全序列重复执行 `CP×` 的 `kv_compress_epilog_v2`/`dequantize_mx_bf16` 计算与临时 `cache`/`slots` 分配（虽因逐行量化+直通 STE 数值等价，但 `CP=8` 放大 8 倍、`CP=128` 放大 128 倍）。 建议评估将伪量化前移到 local pooling 之后、CP gather 之前，或明确标注该协同限制。",
+                "createdAt": "2026-12-11T20:07:34+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/models/deepseek_v4/context_parallel.py:368",
+                "body": "[P2] 将 `cmp_k`/`idx_k` 的跨层传递由 `cp=S(1)`（`1/CP`）改为 `cp=R`（全序列）后，源头层至最后复用层之间的前向驻留与反向 `dcmp_k`/`didx_k` 梯度累积均按全序列长度占用显存。 64K `CP=8` 场景下收益大于开销，但在 `512K`/`1M` + `CP=64/128` 超长序列下单个 `ratio=1` 源层组前向 + 反向缓冲即达数 GiB 级。建议在此处注释中补充说明该显存权衡，并在超长序列回归时关注显存水位。",
+                "createdAt": "2026-12-11T20:07:35+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/override/deepseek_v4/asc_metadata.py:163",
+                "body": "[P2] 量化元数据路径尚未协同接入 `should_defer_global_aicpu_metadata()`： 1. V4.1 量化元数据 `_V41QuantAttentionMetadata.build_aicpu_metadata`（`torchtitan_npu/extensions/adaptor/torchao/components/deepseek_v4_1.py:173-206`）未判断该标记，CP 下仍会构建并丢弃全局 AICPU 元数据； 2. V4 量化元数据 `QuantV4Metadata.build_aicpu_metadata` 会先调此处 `AscV4Metadata.build_aicpu_metadata`（被延后，跳过 L181 的 `cmp_tokens == 0` 校验与 A3 workaround），随后仍无条件调用全局 `quant_lightning_indexer_metadata(asc, ...)`，既浪费一次全局构图，也在极短文档异常场景绕开了 Python `ValueError` 快速失败守卫。 建议同步适配量化元数据构建路径。",
+                "createdAt": "2026-12-11T20:07:36+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/models/deepseek_v4/context_parallel.py:40",
+                "body": "[P3] 本 PR 新增代码调用了两处已弃用接口： 1. 本行（及 L12）`all_gather_tensor_autograd` 运行时会触发 `FutureWarning`，建议改为 `all_gather_single_autograd`； 2. L253、L262、L323 的 `spmd.assert_local_type` 在 `spmd_types` 中已标注 deprecated，建议与 `torchtitan_npu/patches/torchtitan/models/common/aux_loss.py:90` 一致改用 `spmd.assert_type`。",
+                "createdAt": "2026-12-11T20:07:37+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/models/deepseek_v4/context_parallel.py:63",
+                "body": "[P3] 此处注释仍写 `per-peer numel()`，但下方已切换为带 `_SPLIT_SIZE_BIAS` 偏置的 `recv_split_sizes()` / `send_split_sizes()`（`size(0) - _SPLIT_SIZE_BIAS`），建议同步更新注释以免误导。",
+                "createdAt": "2026-12-11T20:07:38+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/models/deepseek_v4/metadata.py:247",
+                "body": "[P2] 请避免 CP=1 时按压缩比重复回传整行 `positions`。这里在 CP 分片前就会执行，V4.1 的 ratio 0、2、1 会对同一份输入做 3 次阻塞式 D2H。A5 单卡 64K、8 篇等长文档的独立建表微基准中，三种 ratio 合计耗时中位数从基线 0.816 ms 增至 1.398 ms。 请在 `Decoder.preprocess_inputs` 调用 `_get_attention_metadata` 时，根据 `parallel_dims.cp_enabled` 选择建表路径。CP=1 沿用原设备侧算法，CP>1 保留本 PR 的 CPU 算法。同一微批内对同一份 `positions` 只计算一次 `cu_seqlens` 和 `lengths`，各 ratio 独立派生压缩边界、余数和后端 metadata，退出本次构建时清理缓存。 按此方案验证，CP=1 的 64K 建表降至 0.329 ms，完整位置回传从 3 次降至 0 次。请补同总长、不同文档切分的连续两批回归，检查各 ratio 边界与基线一致且不跨批复用，并复测 CP=1 的 4K / 64K 耗时。",
+                "createdAt": "2026-12-12T10:56:15+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/models/deepseek_v4/context_parallel.py:270",
+                "body": "[P2] 请在这里和 L299 的 `idx_k_flat` 一起跳过恒等重排。单文档 `doc_chunk` 下各 rank 已持有连续的全局区间，gather 后顺序正确，`index_select` 仍会复制整行。A5 单卡按 1M、CP=128、ratio=1 生成 metadata 并模拟 BF16 gather 输出，主键和索引键的单次重排分别额外分配 1 GiB 和 256 MiB，直接复用原张量后两处新增分配均为 0。 请把“可本地池化”和“gather 后需要重排”分开判断。在 CPU 建表时识别恒等置换，保留本地池化和单次 gather，恒等时直接返回 gather 结果。不要只把 `cmp_gather_to_flat` 设成 `None`，否则 L249 会回退到 all-to-all，L289 也会切换位置来源。避免在 NPU 前向用 `torch.equal` 引入同步。 请覆盖单文档 `doc_chunk` 复用存储、多文档和单文档 `doc_zigzag` 仍正确重排、未对齐输入正常回退。若编译路径也启用该优化，请确认单文档与多文档交替时不会新增重编译。",
+                "createdAt": "2026-12-12T10:56:24+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1547,
+            "title": "[fix] DeepSeek-V4.1 Engram: bound Host sparse grad accumulation and chunk SparseAdam updates",
+            "author": "YueGuoDora",
+            "mergedAt": "2026-12-12T10:25:30+08:00",
+            "lines": 703,
+            "reviews": 8,
+            "score": 3.0,
+            "reviewer": "xuyujun",
+            "level": "达标",
+            "summary": "【MR评价】评价分数:3, 评价意见：根因定位准确，Host Engram 互斥分块稀疏梯度累积与 32k 行分块 `SparseAdam` 方案在保持 `SparseAdam` 类型、hooks 与 DCP 状态布局不变前提下显著降低 Host 内存峰值并提升 64k/CP8 吞吐；当前存在混入无关提交 `b25e178a`（`stat/needs-squash`）、`optimizer.py` `ruff format` 缺空行及部分重写路径单测缺口，需 rebase 去重、补齐单测并通过 CI 后合入。 编码规范遵守度：核心代码符合架构边界且无 ruff lint 告警，但 PR 混入已合入的 `checkpoint.py` 提交（2 commits 未 squash）、`optimizer.py` 顶层函数间缺少 1 个空行会导致 `ruff format` 失败，且标题偏分支名风格、CI 尚未运行； 代码设计：互斥有序块累积 + `profile_hook_step` 绑定分块 `SparseAdam` 与既有容器多继承体系兼容性好、解耦清晰；建议优化 `_accumulate_cpu_rows` 高累积下的 `u_vals[miss]` 重复拷贝、补齐 `consume_pending_grad_blocks` 能力探测并用 `pop()` 去除 `type: ignore`； DT质量：新增 CPU 单测扎实覆盖多微批累积、裁剪、分块更新对齐、零命中步与 hooks/`LRScheduler`，且附 12M 行基准与 8 卡 A5 实测；但重写的 `reduce_sparse_gradient_across_replicas` 与 `p.grad` 回退分支尚缺 UT 覆盖，新单测存在全局 `torch.manual_seed` 隔离瑕疵，建议补齐并补充 8 卡端到端 loss/grad_norm 对齐指标;",
+            "nonstandardReviewer": "",
+            "nonstandardReason": "",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1547",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/torchtitan/components/checkpoint.py:43",
+                "body": "[P1] PR 混入了已合入的无关提交 `b25e178a`（`stat/needs-squash`），且尚未运行 CI 当前 PR 包含 2 个提交，其中 `b25e178adadf`（修改本文件 `verify_hash_manifest` 注释）已通过 `!1452` （`5d79d1c3`）合入 `0.3.0` 分支，属于无关改动并触发了 `stat/needs-squash` 标签。请基于最新 `0.3.0`（`9303dc54`）rebase，剔除该无关提交与 `checkpoint.py` 改动并 squash 为单 commit，推送后评论 `/compile` 通过完整 CI。",
+                "createdAt": "2026-12-11T12:07:39+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/torchtitan/components/optimizer/optimizer.py:414",
+                "body": "[P2] `HostSparseOptimizersContainer.step()` 缺少 `consume_pending_grad_blocks` 能力探测，与同类回退协议不一致 前文 `_table_has_pending_grad` 与 `_sparse_grad_squared_norm` 均通过 `getattr(..., None)` 对仅实现旧 `pending_sparse_grad()` 协议的自定义/stub 表做了兼容回退；但此处 `table_by_param` 无条件收入所有 `uses_host_offload=True` 的表并计入 `chunked_params`，随后 `_chunked_sparse_adam_step` 直接调用 `table.consume_pending_grad_blocks()`，若遇到未实现分块接口的表会直接抛 `AttributeError`。建议仅将 `hasattr(table, \"consume_pending_grad_blocks\")` 的表纳入 `table_by_param`，其余表自然走现有的 `table.weight not in chunked_params` 兼容分支。",
+                "createdAt": "2026-12-11T12:07:41+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/models/deepseek_v4_1/engram/host.py:352",
+                "body": "[P2] `_accumulate_cpu_rows` 在高梯度累积下每次命中都会整块重拷贝未命中 `u_vals` 此处每命中一个历史块就执行 `u_vals = u_vals[miss]`。在 `grad_accum=32` 的长序列场景下，高频 n-gram 会导致后期微批几乎与全部历史块都有交集，单微批可能连续拷贝剩余未命中行多达 `grad_accum - 1` 次（每次百 MiB 级临时张量），增加 CPU 拷贝耗时与 `mimalloc` 分配抖动。 建议维护一个轻量布尔掩码 `alive = torch.ones(u_ids.numel(), dtype=torch.bool)`（或剩余索引），循环内只对当前命中子集执行 `b_vals.index_add_`，循环结束后仅切片拷贝一次 `u_ids[alive]` / `u_vals[alive]` 再追加。",
+                "createdAt": "2026-12-11T12:07:42+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/torchtitan/components/optimizer/optimizer.py:137",
+                "body": "[P3] 建议用 `pop()` 逐项释放块，消除 `# type: ignore[call-overload]` 此处 `blocks[bi] = None` 以及 `torchtitan_npu/models/deepseek_v4_1/engram/host.py:268-269` 的 `gathered_ids[replica] = None` / `gathered_values[replica] = None` 均向非 Optional 的 `list` 写入 `None` 并依赖 `# type: ignore[call-overload]`。改为 `blocks.reverse(); while blocks: b_ids, b_vals = blocks.pop()`（以及 `host.py` 中 `gathered_ids.pop(0)` / `gathered_values.pop(0)`）可保持相同的逐项顺序释放语义，同时彻底去除类型压制。",
+                "createdAt": "2026-12-11T12:07:43+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/models/deepseek_v4_1/engram/host.py:383",
+                "body": "[P3] `pending_sparse_grad_stats()` 在全仓无调用点与单测 新增的 `pending_sparse_grad_stats()` 在生产代码与测试中均无任何调用；若仅为本地基准调试辅助建议移除，若计划作为稳定观测接口保留，建议补充对应单测。",
+                "createdAt": "2026-12-11T12:07:45+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/torchtitan/components/optimizer/optimizer.py:94",
+                "body": "[P3] 建议优化 PR 标题、核对 Checklist 并补充 8 卡端到端 `loss` / `grad_norm` 对齐指标 1. 当前 PR 标题 `[fix] cp8-swap-engram-host-mem` 偏分支名风格，建议改为清晰的 commit 标题（例如 `[fix] DeepSeek-V4.1 Engram: bound Host sparse grad accumulation and chunk SparseAdam updates`）； 2. 本 PR 未涉及文档变更，Checklist 中「我已经更新了相应的文档」建议取消勾选以保持准确； 3. 精度验证已给出 5 步 CPU 对齐表，建议在 8 卡 A5 端到端实测表中顺带补一列修复前后的 `loss` / `grad_norm` 对比，使端到端无损证据更完整。",
+                "createdAt": "2026-12-11T12:07:46+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/extensions/torchtitan/components/optimizer/optimizer.py:220",
+                "body": "实际位置是 `torchtitan_npu/extensions/torchtitan/components/optimizer/optimizer.py:220-221`。 一般(S2): 【CI lint】新增函数 `_install_chunked_sparse_adam_step` 与后面的 `@torch.no_grad()` 之间少了一个空行。用仓库 pinned 的 ruff 0.14.14 按 `pyproject.toml` 对比：base 是「already formatted」，当前 head 被判为「Would reformat」。`.pre-commit-config.yaml` 的 `ruff-format` 钩子会对本文件执行格式化并因此失败（仓库规则要求完整 pre-commit 通过）。实际位置是 `optimizer.py:221`（空行处），在该处补一个空行即可。 问题编号：R1547-001 <!-- pilot-issue:944:1 --> <!-- pilot-review:1c14ca8bc5b14b57a739994a4b931a5f:3dbd47ab195b8be6cf66be9b --> 审查版本：`bb15bbf5020e897cfd71963f3e36d5c9ca5b98dc`",
+                "createdAt": "2026-12-11T12:34:47+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/extensions/torchtitan/components/optimizer/optimizer.py:177",
+                "body": "一般(S2): 【CI lint】这里直接访问了私有子模块 `torch.optim._functional.sparse_adam`，但没有显式 import。用仓库 pinned 的 pyrefly 0.45.1 + `pyproject.toml` 对比 base/head：base 没有该诊断，head 新增一条 `implicit-import` ERROR（配置里只有 `patches/**` 关闭了该诊断，本文件没有）。pre-commit 的 `pyrefly` 钩子对整个仓库执行，会因此报错。建议显式 `from torch.optim import _functional` 后再调用；另外该分支只在稀疏梯度 indices 维数不为 1 时才会走到，Host Engram 的 `1×nnz` 索引不会进入这里。 问题编号：R1547-002 <!-- pilot-issue:944:2 --> <!-- pilot-review:1c14ca8bc5b14b57a739994a4b931a5f:6ffb317f75320e8ad71555a1 --> 审查版本：`bb15bbf5020e897cfd71963f3e36d5c9ca5b98dc`",
+                "createdAt": "2026-12-11T12:34:49+08:00"
+              },
+              {
+                "type": "MR评价",
+                "author": "xuyujun",
+                "path": "",
+                "body": "【MR评价】评价分数:3, 评价意见：根因定位准确，Host Engram 互斥分块稀疏梯度累积与 32k 行分块 `SparseAdam` 方案在保持 `SparseAdam` 类型、hooks 与 DCP 状态布局不变前提下显著降低 Host 内存峰值并提升 64k/CP8 吞吐；当前存在混入无关提交 `b25e178a`（`stat/needs-squash`）、`optimizer.py` `ruff format` 缺空行及部分重写路径单测缺口，需 rebase 去重、补齐单测并通过 CI 后合入。 编码规范遵守度：核心代码符合架构边界且无 ruff lint 告警，但 PR 混入已合入的 `checkpoint.py` 提交（2 commits 未 squash）、`optimizer.py` 顶层函数间缺少 1 个空行会导致 `ruff format` 失败，且标题偏分支名风格、CI 尚未运行； 代码设计：互斥有序块累积 + `profile_hook_step` 绑定分块 `SparseAdam` 与既有容器多继承体系兼容性好、解耦清晰；建议优化 `_accumulate_cpu_rows` 高累积下的 `u_vals[miss]` 重复拷贝、补齐 `consume_pending_grad_blocks` 能力探测并用 `pop()` 去除 `type: ignore`； DT质量：新增 CPU 单测扎实覆盖多微批累积、裁剪、分块更新对齐、零命中步与 hooks/`LRScheduler`，且附 12M 行基准与 8 卡 A5 实测；但重写的 `reduce_sparse_gradient_across_replicas` 与 `p.grad` 回退分支尚缺 UT 覆盖，新单测存在全局 `torch.manual_seed` 隔离瑕疵，建议补齐并补充 8 卡端到端 loss/grad_norm 对齐指标;",
+                "createdAt": "2026-12-11T12:07:48+08:00"
+              }
+            ]
+          },
           {
             "id": 1526,
             "title": "[perf] isolate CP communication process group from DP/FSDP",
@@ -63381,12 +63903,12 @@
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 147,
-            "scored_prs": 19,
+            "review_comments": 174,
+            "scored_prs": 20,
             "scored_poor": 2,
             "scored_excellent": 3,
             "nonstandard_prs": 6,
-            "review_prs": 36
+            "review_prs": 39
           },
           {
             "name": "Messi8",
@@ -63396,12 +63918,12 @@
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 101,
+            "review_comments": 103,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
             "nonstandard_prs": 0,
-            "review_prs": 36
+            "review_prs": 37
           },
           {
             "name": "zhaowei1936",
@@ -63415,14 +63937,14 @@
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
-            "nonstandard_prs": 15,
+            "nonstandard_prs": 17,
             "review_prs": 10
           },
           {
             "name": "hitwdy",
-            "submit_prs": 11,
-            "submit_lines": 12014,
-            "received_reviews": 82,
+            "submit_prs": 13,
+            "submit_lines": 14002,
+            "received_reviews": 103,
             "rated_prs": 3,
             "poor_prs": 0,
             "excellent_prs": 1,
@@ -63479,6 +64001,21 @@
             "review_prs": 2
           },
           {
+            "name": "YueGuoDora",
+            "submit_prs": 4,
+            "submit_lines": 2848,
+            "received_reviews": 28,
+            "rated_prs": 2,
+            "poor_prs": 0,
+            "excellent_prs": 1,
+            "review_comments": 4,
+            "scored_prs": 0,
+            "scored_poor": 0,
+            "scored_excellent": 0,
+            "nonstandard_prs": 0,
+            "review_prs": 1
+          },
+          {
             "name": "zzyyjj012",
             "submit_prs": 0,
             "submit_lines": 0,
@@ -63507,21 +64044,6 @@
             "scored_excellent": 0,
             "nonstandard_prs": 0,
             "review_prs": 0
-          },
-          {
-            "name": "YueGuoDora",
-            "submit_prs": 3,
-            "submit_lines": 2145,
-            "received_reviews": 20,
-            "rated_prs": 1,
-            "poor_prs": 0,
-            "excellent_prs": 1,
-            "review_comments": 4,
-            "scored_prs": 0,
-            "scored_poor": 0,
-            "scored_excellent": 0,
-            "nonstandard_prs": 0,
-            "review_prs": 1
           },
           {
             "name": "MissingPompeii",
@@ -63900,14 +64422,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -71064,14 +71586,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -76916,14 +77438,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -85655,14 +86177,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -91934,14 +92456,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -94924,14 +95446,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -99095,14 +99617,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -103133,14 +103655,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -105803,14 +106325,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -107671,14 +108193,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -108672,14 +109194,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -109402,14 +109924,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       }
@@ -109495,15 +110017,276 @@
           ]
         },
         "metrics": {
-          "mergedPrs": 321,
-          "lines": 425356,
-          "reviewComments": 1344,
-          "ratedPrs": 68,
+          "mergedPrs": 324,
+          "lines": 428047,
+          "reviewComments": 1373,
+          "ratedPrs": 69,
           "averageScore": 3.02,
           "poorPrs": 4,
           "excellentPrs": 9
         },
         "prs": [
+          {
+            "id": 1545,
+            "title": "[feat][perf] Support compiled NovaSwap activation offload, pinned slab cache and Muon swap config",
+            "author": "hitwdy",
+            "mergedAt": "2026-12-12T14:55:45+08:00",
+            "lines": 1034,
+            "reviews": 12,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "zhaowei1936",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1545",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/config/configs.py:413",
+                "body": "[P1] `TrainingConfig.__post_init__` 未调用基类 `__post_init__`，会静默跳过上游字段校验 同文件 `ParallelismConfig.__post_init__` 显式调用了 `_BaseParallelismConfig.__post_init__(self)`，而此处覆写 `__post_init__` 后未调用基类方法；若上游 `_BaseTrainingConfig` 定义了 `__post_init__`（例如后续版本对 `num_tokens_per_microbatch_per_dp_rank` / `max_context_length` 的校验），所有上游校验都会被静默屏蔽。建议在方法开头补充 `if hasattr(_BaseTrainingConfig, \"__post_init__\"): _BaseTrainingConfig.__post_init__(self)`。",
+                "createdAt": "2026-12-11T17:27:16+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/cpu_offload/activation_offload.py:269",
+                "body": "[P2] `skip_last_layers=0` 时遗漏挂载 `_attach_backward_prefetch`，反向首拍预取静默失效 目前 `_attach_backward_prefetch(out)` 仅在 `if _skip:` 分支内调用；当用户配置合法值 `--training.activation-offload-skip-last-layers=0` 时，最后一层（`_is_last=True`）走的是非 `_skip` 分支，导致 `loss` / `lm_head` 反向阶段不会预取最后一层已卸载的激活，进入该层 `unpack` 时会同步空等 H2D。 建议在 `self._finish_group(group, output)` 之后同样补充 `if _is_last: self._attach_backward_prefetch(output)`。",
+                "createdAt": "2026-12-11T17:27:17+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/override/common/optimizer.py:1456",
+                "body": "[P2] `HostSparseOptimizerStateSwapContainer.Config` 破坏继承契约，且 `swap_optimizer` 在 `enable_cpu_offload` 下静默忽略 Muon 参数 1. 此处移除了 `OptimizerStateSwapContainer.Config` 基类后，`isinstance(cfg, OptimizerStateSwapContainer.Config)` 对 `HostSparseOptimizerStateSwapContainer.Config` 变为 `False`；建议参照同文件 `CpuOffloadHostSparseNpuStateOptimizersContainer.Config` 补写明确 docstring 警示调用方，并补充对 `HostSparseOptimizersContainer.Config` 派生及 `_MuonSwapAdapter` 参数生效的验证。 2. 下方 `swap_optimizer` 在 `getattr(cfg, \"_cpu_offload\", False)` 为真时直接 `return cpu_offload(cfg)`，若用户同时显式传入了 `muon_swap_resident_groups` 或 `muon_swap_group_max_mb`，两项配置会被静默忽略且无任何提示；建议按仓库规范记录 warning（或显式报错提示两者互斥）。",
+                "createdAt": "2026-12-11T17:27:19+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/torchtitan/trainer.py:281",
+                "body": "[P2] `PinnedCpuStorage.configure()` 与 `TrainerEx` 存在跨实例状态残留及 `slab_default_bytes` 不一致 1. 此处使用 `if pinned_cache_gb != 0:` 守卫，导致同进程内若前一个 `TrainerEx` 设置过非零缓存，后续设置 `novaswap_pinned_cache_gb=0`（明确文档化为“关闭缓存”）的 `TrainerEx` 无法将全局池重置回 `0`；此外该调用位于 `super().__init__(config)` 之后，若初始化期间已有 NovaSwap 分配则首批 slab 按旧配置创建。 2. `torchtitan_npu/extensions/novaswap/storage/pinned_cpu_memory_pool.py:86` 在 `cls._pool is not None` 且把 `max_cached_bytes` 调整为小于 `1 GiB` 的正数时，仅更新了 `cls._pool.max_cached_bytes`，未同步将 `cls._pool.slab_default_bytes` 收窄为 `min(base.slab_default_bytes, new_max)`（与 `_get_pool_unlocked` 新建池逻辑不一致）。",
+                "createdAt": "2026-12-11T17:27:20+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/cpu_offload/activation_offload.py:91",
+                "body": "[P3] 清理未使用的死属性 `self._total_installed_layers` `self._total_installed_layers` 仅在此处与 `_install_compiled` 中赋值，全文件无任何读取点，建议直接移除。",
+                "createdAt": "2026-12-11T17:27:21+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/cpu_offload/activation_offload.py:184",
+                "body": "[P3] 建议明确 `_record_excluded_ptrs` 对主隐藏态入参位置的约定 此处假设主激活总是以第一个位置参数 `args[0]` 传入，并将 `*args[1:]` 与 `*kwargs.values()` 全部加入 `excluded_ptrs`。若后续有 compiled block 以关键字参数传入主隐藏态（`args == ()`），该层激活会被静默跳过卸载；建议在 docstring/注释中注明该位置参数约定，或在 `not args` 时做相应保护。",
+                "createdAt": "2026-12-11T17:27:23+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/cpu_offload/activation_offload.py:432",
+                "body": "[P3] 历史 storage 异常保护讨论可顺手标记 Resolve 当前版本已将 `_has_compact_activation_storage(value)` 调整到 `excluded_ptrs` 指针查询之前并补充了回归单测，此前关于 storage 查询异常保护的未关闭行内讨论（`#209080945`）已实质闭环，建议顺手在页面点击 Resolve。",
+                "createdAt": "2026-12-11T17:27:24+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/override/common/optimizer.py:762",
+                "body": "[P1] `muon_swap_resident_groups=1` 在真实多步 `DistMuon` 训练中触发断言崩溃，且常驻组数上限未真正生效 当前 `_MuonSwapAdapter.__init__`（L762）与 `swap_optimizer`（L1435）显式接受 `muon_swap_resident_groups >= 1`，但存在两处行为与契约冲突： 1. **合法单组配置运行期崩溃**：`prepare_local`（L1192）在当前组仍处于 `H2D_WAITED`、尚未完成计算和 D2H 时即调用 `prefetch_successor` 预取下一组；当相邻两组总字节超过 `_resident_budget = 2 * resident_groups * group_max_bytes` 时，`_reserve`（L939–941）试图驱逐队首活组，直接触发 `AssertionError: Cannot evict a live Muon group`。 2. **常驻组数上限未受约束**：`_reserve` 仅按字节预算淘汰而不限制 `len(self._resident_groups)`，导致小分组场景下实际同时驻留组数远超声明的 `resident_groups`。 **真实模型复现结果**： - 8 卡 43 层 DeepSeek-V4 Flash（4K，`DistMuon`）：`muon_swap_resident_groups=1, muon_swap_group_max_mb=128` 第 1 步通过（峰值驻留 4 组），**第 2 步全 8 卡抛出 `AssertionError: Cannot evict a live Muon group`**；保持默认 `group_max_mb=512` 设 `resident_groups=1` 虽可跑通，但实测 **`max_resident_groups_seen=7`**（`1021.75 MiB`）。 - 2 卡 DeepSeek-V4：`resident_groups=1, group_max_mb=2` **第 1 步即抛同样断言**；仅改为 `resident_groups=2` 后 3 步通过且 TensorBoard 标量与关闭 swap bit-wise 一致（但仍驻留 4 组）。 **建议**：若需支持单组模式，请在 `_reserve` 中同时限制组数与字节预算，并在当前组活跃且无余量时延后预取（待当前组进入 D2H 后再恢复后继组）；若仅支持双缓冲，请显式拒绝 `< 2` 并同步澄清参数为字节预算而非严格组数上限。",
+                "createdAt": "2026-12-12T11:27:25+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/torchtitan/trainer.py:291",
+                "body": "[P1] 仅凭 `config.compile.enable` 选择编译态激活卸载，导致 3 类合法多卡/编译配置启动即崩溃 此处直接将 `compiled = config.compile.enable` 传入 `ActivationBoundaryOffload`，而 `_install_compiled`（`activation_offload.py:204-223`）只查找外层已编译的 `CheckpointWrapper` 或顶层 `layers` 块，未核对 `config.compile.components` 及模型实际编译包装形态。 **真实多卡训练启动复现**（以下 3 种合法配置均在初始化即抛 `ValueError: compiled activation offload requires at least one compiled transformer block`）： 1. DeepSeek-V4 `CP=2` + `FullAC` + `--compile.enable --compile.components model` + `--training.enable-activation-offload`（`deepseek_v4/parallelize.py` 为保护 CP 通信重算顺序采用先编译内层 block 再套 `CheckpointWrapper`，外层 wrapper 的 `_compiled_call_impl` 为 `None`）； 2. DeepSeek-V4 `--compile.enable --compile.components loss` + `FullAC` + `--training.enable-activation-offload`（仅编译 loss，模型层为 eager）； 3. DeepSeek-V4.1 在 A3 `CP=2` 下开启 `--compile.enable` + `--training.enable-activation-offload`（`skip_compile_under_cp()` 局部关闭模型编译并打印 warning，但外部 `config.compile.enable` 仍为 `True`）。 **建议**：同时检查 `\"model\" in config.compile.components` 与模型实际包装结果；当外层仍是 eager `CheckpointWrapper` 或模型未实际编译时，自动复用/回退 eager 边界卸载路径（避免颠倒 DeepSeek-V4 CP 的 AC/compile 包装顺序）。",
+                "createdAt": "2026-12-12T11:27:27+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/cpu_offload/activation_offload.py:488",
+                "body": "[P2] `activation_offload_prefetch_depth` 默认值 `2` 无条件作用于 eager 路径，导致既有 eager 卸载任务静默多预取一组并抬升峰值显存 `configs.py:350` 将 `activation_offload_prefetch_depth` 描述为编译态反向参数（默认 `2`），但此处 `unpack()` 未区分 `self.compiled`，导致已有 eager `--training.enable-activation-offload` 任务在未修改任何参数时，首次 `WAIT_DEVICE` 前预取组数由基线 `0.3.0` 的 `1` 组变为 `2` 组。 **真实模型 A/B 实测**（eager `FullAC`）： - 8 卡 43 层 DeepSeek-V4 Flash（4K，单层边界激活 `128.0 MiB`）：基线 `0.3.0` 首次等待前提交 `['42', '41']`，峰值显存 **`39.84 GiB`**；本 PR 默认提交 **`['42', '41', '40']`**，峰值显存升至 **`39.96 GiB`（`+0.12 GiB`）**；显式传入 `--training.activation-offload-prefetch-depth 1` 后恢复为 `['42', '41']` 与 `39.84 GiB`。 - 2 卡 DeepSeek-V4（4K 确定性）同样复现峰值显存 `+0.02 GiB` 回升；外推至 64K 序列时单层边界激活约 `2 GiB`，既有 eager 长序列任务将无感知多占约 `2 GiB` 显存。 **建议**：保持 eager 默认预取深度为 `1`、compiled 默认为 `2`（例如配置默认值设为 `None` 按实际模式解析），确保既有 eager 任务零显存与调度回归，并同步校正 `configs.py` docstring。",
+                "createdAt": "2026-12-12T11:27:28+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/cpu_offload/activation_offload.py:264",
+                "body": "[P2] 编译块外层挂载 `saved_tensors_hooks` 后，原样返回驻留的未卸载张量缺少原生原地修改版本检查 当 `pack()` 对排除项（参数/buffer/共享输入）、过小张量、重复张量或输出别名等未卸载张量直接原样返回 `value` 时，PyTorch 原生 `SavedVariable` 的 version counter 校验会被绕过；若后续逻辑在前向后、反向前原地修改该共享张量，反向不会报错而是静默计算出错误梯度。 **实测边界说明**：在 8 卡 43 层 DeepSeek-V4 Flash（2 步审计 `raw_packed=3058`）及 2 卡确定性对照中，当前默认 DeepSeek-V4 训练实测为 `0` 次版本漂移且 TensorBoard 标量 bit-wise 一致；该机制在基线 `0.3.0` eager 卸载中亦已存在，但本 PR 将 hook 覆盖范围扩大到了编译块全部跨前后向 saved tensor。 **建议**：在 `pack()` 返回驻留未卸载张量时（涵盖非候选、重复及输出别名路径）使用轻量包装记录 `(value.detach(), value._version)`，并在 `unpack()` 返回前校验 `tensor._version == saved_version`（不一致则显式抛出 `RuntimeError`），低成本补齐 eager 与 compiled 路径的原地修改安全兜底。",
+                "createdAt": "2026-12-12T11:27:30+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "tests/unit_tests/extensions/cpu_offload/test_activation_offload.py:533",
+                "body": "[P2] 补齐回归单测覆盖、隔离全局 RNG，并修正 PR 描述笔误与特性文档同步 1. **测试替换过重与全局状态污染**：本用例在 L533 整体替换了 `sched._candidate` 为 `_cpu_cand`，未端到端经过生产筛选逻辑（建议减少替换并显式断言具体排除对象）；同时 L501 调用了全局 `torch.manual_seed(0)` 但未恢复 RNG 状态。 2. **缺失关键边界回归用例**：结合上述修复，建议补充以下单测： - 驻留未卸载共享输入原地改写报版本错误 + 无改写正常反向对照； - `CP>1` 先编译内层再包 `FullAC` 及仅编译 `loss` 时的回退安装测试； - 至少 3 层 eager 模式下断言首次 `WAIT_DEVICE` 前仅提交本组与前一组 H2D； - 在 `tests/unit_tests/override/common/test_swap_optimizer.py` 中补充 `DistMuon` 多步、大小分组、单组/双组常驻上限测试（当前 Muon 配置断言放在本文件中）。 3. **描述与文档核对**：PR 描述“如何测试”中的 `test_optimizer_swap.py` 存在文件名笔误（实际为 `test_swap_optimizer.py`）；同时建议在 `docs/feature_guides/activation_offload.md` 与 `docs/feature_guides/muon_optimizer.md` 同步补充编译态激活卸载、预取默认值、锁页缓存及 Muon 窗口配置说明。",
+                "createdAt": "2026-12-12T11:27:32+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1542,
+            "title": "[perf] DeepSeek-V4/V4.1 CP single-gather cmp_k/idx_k and fast CPU metadata",
+            "author": "hitwdy",
+            "mergedAt": "2026-12-12T14:55:19+08:00",
+            "lines": 954,
+            "reviews": 9,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "zhaowei1936",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1542",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/patches/torchtitan/models/common/attention_metadata.py:177",
+                "body": "[P3] 当前 `if not enabled: yield; return` 会在外层已开启 `defer_global_aicpu_metadata(True)` 时导致内层 `defer_global_aicpu_metadata(False)` 无法覆盖（`should_defer_global_aicpu_metadata()` 仍返回 `True`）。 建议直接统一写为： ```python token = _DEFER_GLOBAL_AICPU_METADATA.set(bool(enabled)) try: yield finally: _DEFER_GLOBAL_AICPU_METADATA.reset(token) ```",
+                "createdAt": "2026-12-11T20:06:58+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/models/deepseek_v4/context_parallel.py:298",
+                "body": "[P2] `ContextParallelIndexer41.forward`（L298-L337）复制了 `Indexer41.forward`（`torchtitan_npu/models/deepseek_v4_1/indexer.py:479-512`）的整个 `FULL` 分支逻辑（`k_norm(wk(latent))`、`rope`、`wq_b(qr)`、`weights_proj` 缩放及 `inner_indexer` 调用），后续修改父类前向时 CP 路径容易静默漂移。 另外，此处未像 `ContextParallelCompressor41.forward`（L249）那样判断 `xchg is not None` 即触发 `_gather_cp_replicated`，两侧边界条件也不对称。 建议在 `Indexer41` 中抽取 `_project_index_keys(...)` 保护方法，`ContextParallelIndexer41` 仅覆写 key 投影 + 单次 gather + 重排，其余 query / weights / `inner_indexer` 复用父类实现。",
+                "createdAt": "2026-12-11T20:07:33+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/models/deepseek_v4/context_parallel.py:258",
+                "body": "[P2] 开启 `--extension.quantization.enable-sparse-attention-quantization` 时，`QuantCompressor.forward`（`torchao_npu/quantized_modules/deepseek_v4_1/compressor.py`）是在原 `forward`（即此处的 `ContextParallelCompressor41.forward`）返回**之后**再调用 `fake_quantize_mx_bf16(main_kv)`。 改造前量化输入是本卡分片 `[1, N_local, D]`；本 PR 提前在此处 gather 为全局 `[1, N_global, D]` 后，每张 CP 卡会对全序列重复执行 `CP×` 的 `kv_compress_epilog_v2`/`dequantize_mx_bf16` 计算与临时 `cache`/`slots` 分配（虽因逐行量化+直通 STE 数值等价，但 `CP=8` 放大 8 倍、`CP=128` 放大 128 倍）。 建议评估将伪量化前移到 local pooling 之后、CP gather 之前，或明确标注该协同限制。",
+                "createdAt": "2026-12-11T20:07:34+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/models/deepseek_v4/context_parallel.py:368",
+                "body": "[P2] 将 `cmp_k`/`idx_k` 的跨层传递由 `cp=S(1)`（`1/CP`）改为 `cp=R`（全序列）后，源头层至最后复用层之间的前向驻留与反向 `dcmp_k`/`didx_k` 梯度累积均按全序列长度占用显存。 64K `CP=8` 场景下收益大于开销，但在 `512K`/`1M` + `CP=64/128` 超长序列下单个 `ratio=1` 源层组前向 + 反向缓冲即达数 GiB 级。建议在此处注释中补充说明该显存权衡，并在超长序列回归时关注显存水位。",
+                "createdAt": "2026-12-11T20:07:35+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/override/deepseek_v4/asc_metadata.py:163",
+                "body": "[P2] 量化元数据路径尚未协同接入 `should_defer_global_aicpu_metadata()`： 1. V4.1 量化元数据 `_V41QuantAttentionMetadata.build_aicpu_metadata`（`torchtitan_npu/extensions/adaptor/torchao/components/deepseek_v4_1.py:173-206`）未判断该标记，CP 下仍会构建并丢弃全局 AICPU 元数据； 2. V4 量化元数据 `QuantV4Metadata.build_aicpu_metadata` 会先调此处 `AscV4Metadata.build_aicpu_metadata`（被延后，跳过 L181 的 `cmp_tokens == 0` 校验与 A3 workaround），随后仍无条件调用全局 `quant_lightning_indexer_metadata(asc, ...)`，既浪费一次全局构图，也在极短文档异常场景绕开了 Python `ValueError` 快速失败守卫。 建议同步适配量化元数据构建路径。",
+                "createdAt": "2026-12-11T20:07:36+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/models/deepseek_v4/context_parallel.py:40",
+                "body": "[P3] 本 PR 新增代码调用了两处已弃用接口： 1. 本行（及 L12）`all_gather_tensor_autograd` 运行时会触发 `FutureWarning`，建议改为 `all_gather_single_autograd`； 2. L253、L262、L323 的 `spmd.assert_local_type` 在 `spmd_types` 中已标注 deprecated，建议与 `torchtitan_npu/patches/torchtitan/models/common/aux_loss.py:90` 一致改用 `spmd.assert_type`。",
+                "createdAt": "2026-12-11T20:07:37+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/models/deepseek_v4/context_parallel.py:63",
+                "body": "[P3] 此处注释仍写 `per-peer numel()`，但下方已切换为带 `_SPLIT_SIZE_BIAS` 偏置的 `recv_split_sizes()` / `send_split_sizes()`（`size(0) - _SPLIT_SIZE_BIAS`），建议同步更新注释以免误导。",
+                "createdAt": "2026-12-11T20:07:38+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/models/deepseek_v4/metadata.py:247",
+                "body": "[P2] 请避免 CP=1 时按压缩比重复回传整行 `positions`。这里在 CP 分片前就会执行，V4.1 的 ratio 0、2、1 会对同一份输入做 3 次阻塞式 D2H。A5 单卡 64K、8 篇等长文档的独立建表微基准中，三种 ratio 合计耗时中位数从基线 0.816 ms 增至 1.398 ms。 请在 `Decoder.preprocess_inputs` 调用 `_get_attention_metadata` 时，根据 `parallel_dims.cp_enabled` 选择建表路径。CP=1 沿用原设备侧算法，CP>1 保留本 PR 的 CPU 算法。同一微批内对同一份 `positions` 只计算一次 `cu_seqlens` 和 `lengths`，各 ratio 独立派生压缩边界、余数和后端 metadata，退出本次构建时清理缓存。 按此方案验证，CP=1 的 64K 建表降至 0.329 ms，完整位置回传从 3 次降至 0 次。请补同总长、不同文档切分的连续两批回归，检查各 ratio 边界与基线一致且不跨批复用，并复测 CP=1 的 4K / 64K 耗时。",
+                "createdAt": "2026-12-12T10:56:15+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/models/deepseek_v4/context_parallel.py:270",
+                "body": "[P2] 请在这里和 L299 的 `idx_k_flat` 一起跳过恒等重排。单文档 `doc_chunk` 下各 rank 已持有连续的全局区间，gather 后顺序正确，`index_select` 仍会复制整行。A5 单卡按 1M、CP=128、ratio=1 生成 metadata 并模拟 BF16 gather 输出，主键和索引键的单次重排分别额外分配 1 GiB 和 256 MiB，直接复用原张量后两处新增分配均为 0。 请把“可本地池化”和“gather 后需要重排”分开判断。在 CPU 建表时识别恒等置换，保留本地池化和单次 gather，恒等时直接返回 gather 结果。不要只把 `cmp_gather_to_flat` 设成 `None`，否则 L249 会回退到 all-to-all，L289 也会切换位置来源。避免在 NPU 前向用 `torch.equal` 引入同步。 请覆盖单文档 `doc_chunk` 复用存储、多文档和单文档 `doc_zigzag` 仍正确重排、未对齐输入正常回退。若编译路径也启用该优化，请确认单文档与多文档交替时不会新增重编译。",
+                "createdAt": "2026-12-12T10:56:24+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1547,
+            "title": "[fix] DeepSeek-V4.1 Engram: bound Host sparse grad accumulation and chunk SparseAdam updates",
+            "author": "YueGuoDora",
+            "mergedAt": "2026-12-12T10:25:30+08:00",
+            "lines": 703,
+            "reviews": 8,
+            "score": 3.0,
+            "reviewer": "xuyujun",
+            "level": "达标",
+            "summary": "【MR评价】评价分数:3, 评价意见：根因定位准确，Host Engram 互斥分块稀疏梯度累积与 32k 行分块 `SparseAdam` 方案在保持 `SparseAdam` 类型、hooks 与 DCP 状态布局不变前提下显著降低 Host 内存峰值并提升 64k/CP8 吞吐；当前存在混入无关提交 `b25e178a`（`stat/needs-squash`）、`optimizer.py` `ruff format` 缺空行及部分重写路径单测缺口，需 rebase 去重、补齐单测并通过 CI 后合入。 编码规范遵守度：核心代码符合架构边界且无 ruff lint 告警，但 PR 混入已合入的 `checkpoint.py` 提交（2 commits 未 squash）、`optimizer.py` 顶层函数间缺少 1 个空行会导致 `ruff format` 失败，且标题偏分支名风格、CI 尚未运行； 代码设计：互斥有序块累积 + `profile_hook_step` 绑定分块 `SparseAdam` 与既有容器多继承体系兼容性好、解耦清晰；建议优化 `_accumulate_cpu_rows` 高累积下的 `u_vals[miss]` 重复拷贝、补齐 `consume_pending_grad_blocks` 能力探测并用 `pop()` 去除 `type: ignore`； DT质量：新增 CPU 单测扎实覆盖多微批累积、裁剪、分块更新对齐、零命中步与 hooks/`LRScheduler`，且附 12M 行基准与 8 卡 A5 实测；但重写的 `reduce_sparse_gradient_across_replicas` 与 `p.grad` 回退分支尚缺 UT 覆盖，新单测存在全局 `torch.manual_seed` 隔离瑕疵，建议补齐并补充 8 卡端到端 loss/grad_norm 对齐指标;",
+            "nonstandardReviewer": "",
+            "nonstandardReason": "",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1547",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/torchtitan/components/checkpoint.py:43",
+                "body": "[P1] PR 混入了已合入的无关提交 `b25e178a`（`stat/needs-squash`），且尚未运行 CI 当前 PR 包含 2 个提交，其中 `b25e178adadf`（修改本文件 `verify_hash_manifest` 注释）已通过 `!1452` （`5d79d1c3`）合入 `0.3.0` 分支，属于无关改动并触发了 `stat/needs-squash` 标签。请基于最新 `0.3.0`（`9303dc54`）rebase，剔除该无关提交与 `checkpoint.py` 改动并 squash 为单 commit，推送后评论 `/compile` 通过完整 CI。",
+                "createdAt": "2026-12-11T12:07:39+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/torchtitan/components/optimizer/optimizer.py:414",
+                "body": "[P2] `HostSparseOptimizersContainer.step()` 缺少 `consume_pending_grad_blocks` 能力探测，与同类回退协议不一致 前文 `_table_has_pending_grad` 与 `_sparse_grad_squared_norm` 均通过 `getattr(..., None)` 对仅实现旧 `pending_sparse_grad()` 协议的自定义/stub 表做了兼容回退；但此处 `table_by_param` 无条件收入所有 `uses_host_offload=True` 的表并计入 `chunked_params`，随后 `_chunked_sparse_adam_step` 直接调用 `table.consume_pending_grad_blocks()`，若遇到未实现分块接口的表会直接抛 `AttributeError`。建议仅将 `hasattr(table, \"consume_pending_grad_blocks\")` 的表纳入 `table_by_param`，其余表自然走现有的 `table.weight not in chunked_params` 兼容分支。",
+                "createdAt": "2026-12-11T12:07:41+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/models/deepseek_v4_1/engram/host.py:352",
+                "body": "[P2] `_accumulate_cpu_rows` 在高梯度累积下每次命中都会整块重拷贝未命中 `u_vals` 此处每命中一个历史块就执行 `u_vals = u_vals[miss]`。在 `grad_accum=32` 的长序列场景下，高频 n-gram 会导致后期微批几乎与全部历史块都有交集，单微批可能连续拷贝剩余未命中行多达 `grad_accum - 1` 次（每次百 MiB 级临时张量），增加 CPU 拷贝耗时与 `mimalloc` 分配抖动。 建议维护一个轻量布尔掩码 `alive = torch.ones(u_ids.numel(), dtype=torch.bool)`（或剩余索引），循环内只对当前命中子集执行 `b_vals.index_add_`，循环结束后仅切片拷贝一次 `u_ids[alive]` / `u_vals[alive]` 再追加。",
+                "createdAt": "2026-12-11T12:07:42+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/torchtitan/components/optimizer/optimizer.py:137",
+                "body": "[P3] 建议用 `pop()` 逐项释放块，消除 `# type: ignore[call-overload]` 此处 `blocks[bi] = None` 以及 `torchtitan_npu/models/deepseek_v4_1/engram/host.py:268-269` 的 `gathered_ids[replica] = None` / `gathered_values[replica] = None` 均向非 Optional 的 `list` 写入 `None` 并依赖 `# type: ignore[call-overload]`。改为 `blocks.reverse(); while blocks: b_ids, b_vals = blocks.pop()`（以及 `host.py` 中 `gathered_ids.pop(0)` / `gathered_values.pop(0)`）可保持相同的逐项顺序释放语义，同时彻底去除类型压制。",
+                "createdAt": "2026-12-11T12:07:43+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/models/deepseek_v4_1/engram/host.py:383",
+                "body": "[P3] `pending_sparse_grad_stats()` 在全仓无调用点与单测 新增的 `pending_sparse_grad_stats()` 在生产代码与测试中均无任何调用；若仅为本地基准调试辅助建议移除，若计划作为稳定观测接口保留，建议补充对应单测。",
+                "createdAt": "2026-12-11T12:07:45+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/torchtitan/components/optimizer/optimizer.py:94",
+                "body": "[P3] 建议优化 PR 标题、核对 Checklist 并补充 8 卡端到端 `loss` / `grad_norm` 对齐指标 1. 当前 PR 标题 `[fix] cp8-swap-engram-host-mem` 偏分支名风格，建议改为清晰的 commit 标题（例如 `[fix] DeepSeek-V4.1 Engram: bound Host sparse grad accumulation and chunk SparseAdam updates`）； 2. 本 PR 未涉及文档变更，Checklist 中「我已经更新了相应的文档」建议取消勾选以保持准确； 3. 精度验证已给出 5 步 CPU 对齐表，建议在 8 卡 A5 端到端实测表中顺带补一列修复前后的 `loss` / `grad_norm` 对比，使端到端无损证据更完整。",
+                "createdAt": "2026-12-11T12:07:46+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/extensions/torchtitan/components/optimizer/optimizer.py:220",
+                "body": "实际位置是 `torchtitan_npu/extensions/torchtitan/components/optimizer/optimizer.py:220-221`。 一般(S2): 【CI lint】新增函数 `_install_chunked_sparse_adam_step` 与后面的 `@torch.no_grad()` 之间少了一个空行。用仓库 pinned 的 ruff 0.14.14 按 `pyproject.toml` 对比：base 是「already formatted」，当前 head 被判为「Would reformat」。`.pre-commit-config.yaml` 的 `ruff-format` 钩子会对本文件执行格式化并因此失败（仓库规则要求完整 pre-commit 通过）。实际位置是 `optimizer.py:221`（空行处），在该处补一个空行即可。 问题编号：R1547-001 <!-- pilot-issue:944:1 --> <!-- pilot-review:1c14ca8bc5b14b57a739994a4b931a5f:3dbd47ab195b8be6cf66be9b --> 审查版本：`bb15bbf5020e897cfd71963f3e36d5c9ca5b98dc`",
+                "createdAt": "2026-12-11T12:34:47+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/extensions/torchtitan/components/optimizer/optimizer.py:177",
+                "body": "一般(S2): 【CI lint】这里直接访问了私有子模块 `torch.optim._functional.sparse_adam`，但没有显式 import。用仓库 pinned 的 pyrefly 0.45.1 + `pyproject.toml` 对比 base/head：base 没有该诊断，head 新增一条 `implicit-import` ERROR（配置里只有 `patches/**` 关闭了该诊断，本文件没有）。pre-commit 的 `pyrefly` 钩子对整个仓库执行，会因此报错。建议显式 `from torch.optim import _functional` 后再调用；另外该分支只在稀疏梯度 indices 维数不为 1 时才会走到，Host Engram 的 `1×nnz` 索引不会进入这里。 问题编号：R1547-002 <!-- pilot-issue:944:2 --> <!-- pilot-review:1c14ca8bc5b14b57a739994a4b931a5f:6ffb317f75320e8ad71555a1 --> 审查版本：`bb15bbf5020e897cfd71963f3e36d5c9ca5b98dc`",
+                "createdAt": "2026-12-11T12:34:49+08:00"
+              },
+              {
+                "type": "MR评价",
+                "author": "xuyujun",
+                "path": "",
+                "body": "【MR评价】评价分数:3, 评价意见：根因定位准确，Host Engram 互斥分块稀疏梯度累积与 32k 行分块 `SparseAdam` 方案在保持 `SparseAdam` 类型、hooks 与 DCP 状态布局不变前提下显著降低 Host 内存峰值并提升 64k/CP8 吞吐；当前存在混入无关提交 `b25e178a`（`stat/needs-squash`）、`optimizer.py` `ruff format` 缺空行及部分重写路径单测缺口，需 rebase 去重、补齐单测并通过 CI 后合入。 编码规范遵守度：核心代码符合架构边界且无 ruff lint 告警，但 PR 混入已合入的 `checkpoint.py` 提交（2 commits 未 squash）、`optimizer.py` 顶层函数间缺少 1 个空行会导致 `ruff format` 失败，且标题偏分支名风格、CI 尚未运行； 代码设计：互斥有序块累积 + `profile_hook_step` 绑定分块 `SparseAdam` 与既有容器多继承体系兼容性好、解耦清晰；建议优化 `_accumulate_cpu_rows` 高累积下的 `u_vals[miss]` 重复拷贝、补齐 `consume_pending_grad_blocks` 能力探测并用 `pop()` 去除 `type: ignore`； DT质量：新增 CPU 单测扎实覆盖多微批累积、裁剪、分块更新对齐、零命中步与 hooks/`LRScheduler`，且附 12M 行基准与 8 卡 A5 实测；但重写的 `reduce_sparse_gradient_across_replicas` 与 `p.grad` 回退分支尚缺 UT 覆盖，新单测存在全局 `torch.manual_seed` 隔离瑕疵，建议补齐并补充 8 卡端到端 loss/grad_norm 对齐指标;",
+                "createdAt": "2026-12-11T12:07:48+08:00"
+              }
+            ]
+          },
           {
             "id": 1526,
             "title": "[perf] isolate CP communication process group from DP/FSDP",
@@ -124784,12 +125567,12 @@
             "rated_prs": 4,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 567,
-            "scored_prs": 47,
+            "review_comments": 594,
+            "scored_prs": 48,
             "scored_poor": 3,
             "scored_excellent": 3,
             "nonstandard_prs": 48,
-            "review_prs": 145
+            "review_prs": 148
           },
           {
             "name": "Messi8",
@@ -124799,12 +125582,12 @@
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 311,
+            "review_comments": 313,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
             "nonstandard_prs": 0,
-            "review_prs": 132
+            "review_prs": 133
           },
           {
             "name": "zhaowei1936",
@@ -124818,7 +125601,7 @@
             "scored_prs": 6,
             "scored_poor": 0,
             "scored_excellent": 2,
-            "nonstandard_prs": 34,
+            "nonstandard_prs": 36,
             "review_prs": 26
           },
           {
@@ -124838,9 +125621,9 @@
           },
           {
             "name": "hitwdy",
-            "submit_prs": 31,
-            "submit_lines": 58853,
-            "received_reviews": 182,
+            "submit_prs": 33,
+            "submit_lines": 60841,
+            "received_reviews": 203,
             "rated_prs": 9,
             "poor_prs": 0,
             "excellent_prs": 2,
@@ -124957,6 +125740,21 @@
             "review_prs": 9
           },
           {
+            "name": "YueGuoDora",
+            "submit_prs": 9,
+            "submit_lines": 5243,
+            "received_reviews": 52,
+            "rated_prs": 3,
+            "poor_prs": 0,
+            "excellent_prs": 2,
+            "review_comments": 7,
+            "scored_prs": 0,
+            "scored_poor": 0,
+            "scored_excellent": 0,
+            "nonstandard_prs": 0,
+            "review_prs": 2
+          },
+          {
             "name": "panchao-gitcode",
             "submit_prs": 0,
             "submit_lines": 0,
@@ -124970,21 +125768,6 @@
             "scored_excellent": 1,
             "nonstandard_prs": 8,
             "review_prs": 7
-          },
-          {
-            "name": "YueGuoDora",
-            "submit_prs": 8,
-            "submit_lines": 4540,
-            "received_reviews": 44,
-            "rated_prs": 2,
-            "poor_prs": 0,
-            "excellent_prs": 2,
-            "review_comments": 7,
-            "scored_prs": 0,
-            "scored_poor": 0,
-            "scored_excellent": 0,
-            "nonstandard_prs": 0,
-            "review_prs": 2
           },
           {
             "name": "hwcaifubi",
@@ -125753,14 +126536,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -142803,14 +143586,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -153009,14 +153792,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -156085,14 +156868,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       }
@@ -156178,15 +156961,276 @@
           ]
         },
         "metrics": {
-          "mergedPrs": 631,
-          "lines": 1108592,
-          "reviewComments": 2667,
-          "ratedPrs": 253,
+          "mergedPrs": 634,
+          "lines": 1111283,
+          "reviewComments": 2696,
+          "ratedPrs": 254,
           "averageScore": 3.01,
           "poorPrs": 25,
           "excellentPrs": 33
         },
         "prs": [
+          {
+            "id": 1545,
+            "title": "[feat][perf] Support compiled NovaSwap activation offload, pinned slab cache and Muon swap config",
+            "author": "hitwdy",
+            "mergedAt": "2026-12-12T14:55:45+08:00",
+            "lines": 1034,
+            "reviews": 12,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "zhaowei1936",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1545",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/config/configs.py:413",
+                "body": "[P1] `TrainingConfig.__post_init__` 未调用基类 `__post_init__`，会静默跳过上游字段校验 同文件 `ParallelismConfig.__post_init__` 显式调用了 `_BaseParallelismConfig.__post_init__(self)`，而此处覆写 `__post_init__` 后未调用基类方法；若上游 `_BaseTrainingConfig` 定义了 `__post_init__`（例如后续版本对 `num_tokens_per_microbatch_per_dp_rank` / `max_context_length` 的校验），所有上游校验都会被静默屏蔽。建议在方法开头补充 `if hasattr(_BaseTrainingConfig, \"__post_init__\"): _BaseTrainingConfig.__post_init__(self)`。",
+                "createdAt": "2026-12-11T17:27:16+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/cpu_offload/activation_offload.py:269",
+                "body": "[P2] `skip_last_layers=0` 时遗漏挂载 `_attach_backward_prefetch`，反向首拍预取静默失效 目前 `_attach_backward_prefetch(out)` 仅在 `if _skip:` 分支内调用；当用户配置合法值 `--training.activation-offload-skip-last-layers=0` 时，最后一层（`_is_last=True`）走的是非 `_skip` 分支，导致 `loss` / `lm_head` 反向阶段不会预取最后一层已卸载的激活，进入该层 `unpack` 时会同步空等 H2D。 建议在 `self._finish_group(group, output)` 之后同样补充 `if _is_last: self._attach_backward_prefetch(output)`。",
+                "createdAt": "2026-12-11T17:27:17+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/override/common/optimizer.py:1456",
+                "body": "[P2] `HostSparseOptimizerStateSwapContainer.Config` 破坏继承契约，且 `swap_optimizer` 在 `enable_cpu_offload` 下静默忽略 Muon 参数 1. 此处移除了 `OptimizerStateSwapContainer.Config` 基类后，`isinstance(cfg, OptimizerStateSwapContainer.Config)` 对 `HostSparseOptimizerStateSwapContainer.Config` 变为 `False`；建议参照同文件 `CpuOffloadHostSparseNpuStateOptimizersContainer.Config` 补写明确 docstring 警示调用方，并补充对 `HostSparseOptimizersContainer.Config` 派生及 `_MuonSwapAdapter` 参数生效的验证。 2. 下方 `swap_optimizer` 在 `getattr(cfg, \"_cpu_offload\", False)` 为真时直接 `return cpu_offload(cfg)`，若用户同时显式传入了 `muon_swap_resident_groups` 或 `muon_swap_group_max_mb`，两项配置会被静默忽略且无任何提示；建议按仓库规范记录 warning（或显式报错提示两者互斥）。",
+                "createdAt": "2026-12-11T17:27:19+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/torchtitan/trainer.py:281",
+                "body": "[P2] `PinnedCpuStorage.configure()` 与 `TrainerEx` 存在跨实例状态残留及 `slab_default_bytes` 不一致 1. 此处使用 `if pinned_cache_gb != 0:` 守卫，导致同进程内若前一个 `TrainerEx` 设置过非零缓存，后续设置 `novaswap_pinned_cache_gb=0`（明确文档化为“关闭缓存”）的 `TrainerEx` 无法将全局池重置回 `0`；此外该调用位于 `super().__init__(config)` 之后，若初始化期间已有 NovaSwap 分配则首批 slab 按旧配置创建。 2. `torchtitan_npu/extensions/novaswap/storage/pinned_cpu_memory_pool.py:86` 在 `cls._pool is not None` 且把 `max_cached_bytes` 调整为小于 `1 GiB` 的正数时，仅更新了 `cls._pool.max_cached_bytes`，未同步将 `cls._pool.slab_default_bytes` 收窄为 `min(base.slab_default_bytes, new_max)`（与 `_get_pool_unlocked` 新建池逻辑不一致）。",
+                "createdAt": "2026-12-11T17:27:20+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/cpu_offload/activation_offload.py:91",
+                "body": "[P3] 清理未使用的死属性 `self._total_installed_layers` `self._total_installed_layers` 仅在此处与 `_install_compiled` 中赋值，全文件无任何读取点，建议直接移除。",
+                "createdAt": "2026-12-11T17:27:21+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/cpu_offload/activation_offload.py:184",
+                "body": "[P3] 建议明确 `_record_excluded_ptrs` 对主隐藏态入参位置的约定 此处假设主激活总是以第一个位置参数 `args[0]` 传入，并将 `*args[1:]` 与 `*kwargs.values()` 全部加入 `excluded_ptrs`。若后续有 compiled block 以关键字参数传入主隐藏态（`args == ()`），该层激活会被静默跳过卸载；建议在 docstring/注释中注明该位置参数约定，或在 `not args` 时做相应保护。",
+                "createdAt": "2026-12-11T17:27:23+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/cpu_offload/activation_offload.py:432",
+                "body": "[P3] 历史 storage 异常保护讨论可顺手标记 Resolve 当前版本已将 `_has_compact_activation_storage(value)` 调整到 `excluded_ptrs` 指针查询之前并补充了回归单测，此前关于 storage 查询异常保护的未关闭行内讨论（`#209080945`）已实质闭环，建议顺手在页面点击 Resolve。",
+                "createdAt": "2026-12-11T17:27:24+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/override/common/optimizer.py:762",
+                "body": "[P1] `muon_swap_resident_groups=1` 在真实多步 `DistMuon` 训练中触发断言崩溃，且常驻组数上限未真正生效 当前 `_MuonSwapAdapter.__init__`（L762）与 `swap_optimizer`（L1435）显式接受 `muon_swap_resident_groups >= 1`，但存在两处行为与契约冲突： 1. **合法单组配置运行期崩溃**：`prepare_local`（L1192）在当前组仍处于 `H2D_WAITED`、尚未完成计算和 D2H 时即调用 `prefetch_successor` 预取下一组；当相邻两组总字节超过 `_resident_budget = 2 * resident_groups * group_max_bytes` 时，`_reserve`（L939–941）试图驱逐队首活组，直接触发 `AssertionError: Cannot evict a live Muon group`。 2. **常驻组数上限未受约束**：`_reserve` 仅按字节预算淘汰而不限制 `len(self._resident_groups)`，导致小分组场景下实际同时驻留组数远超声明的 `resident_groups`。 **真实模型复现结果**： - 8 卡 43 层 DeepSeek-V4 Flash（4K，`DistMuon`）：`muon_swap_resident_groups=1, muon_swap_group_max_mb=128` 第 1 步通过（峰值驻留 4 组），**第 2 步全 8 卡抛出 `AssertionError: Cannot evict a live Muon group`**；保持默认 `group_max_mb=512` 设 `resident_groups=1` 虽可跑通，但实测 **`max_resident_groups_seen=7`**（`1021.75 MiB`）。 - 2 卡 DeepSeek-V4：`resident_groups=1, group_max_mb=2` **第 1 步即抛同样断言**；仅改为 `resident_groups=2` 后 3 步通过且 TensorBoard 标量与关闭 swap bit-wise 一致（但仍驻留 4 组）。 **建议**：若需支持单组模式，请在 `_reserve` 中同时限制组数与字节预算，并在当前组活跃且无余量时延后预取（待当前组进入 D2H 后再恢复后继组）；若仅支持双缓冲，请显式拒绝 `< 2` 并同步澄清参数为字节预算而非严格组数上限。",
+                "createdAt": "2026-12-12T11:27:25+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/torchtitan/trainer.py:291",
+                "body": "[P1] 仅凭 `config.compile.enable` 选择编译态激活卸载，导致 3 类合法多卡/编译配置启动即崩溃 此处直接将 `compiled = config.compile.enable` 传入 `ActivationBoundaryOffload`，而 `_install_compiled`（`activation_offload.py:204-223`）只查找外层已编译的 `CheckpointWrapper` 或顶层 `layers` 块，未核对 `config.compile.components` 及模型实际编译包装形态。 **真实多卡训练启动复现**（以下 3 种合法配置均在初始化即抛 `ValueError: compiled activation offload requires at least one compiled transformer block`）： 1. DeepSeek-V4 `CP=2` + `FullAC` + `--compile.enable --compile.components model` + `--training.enable-activation-offload`（`deepseek_v4/parallelize.py` 为保护 CP 通信重算顺序采用先编译内层 block 再套 `CheckpointWrapper`，外层 wrapper 的 `_compiled_call_impl` 为 `None`）； 2. DeepSeek-V4 `--compile.enable --compile.components loss` + `FullAC` + `--training.enable-activation-offload`（仅编译 loss，模型层为 eager）； 3. DeepSeek-V4.1 在 A3 `CP=2` 下开启 `--compile.enable` + `--training.enable-activation-offload`（`skip_compile_under_cp()` 局部关闭模型编译并打印 warning，但外部 `config.compile.enable` 仍为 `True`）。 **建议**：同时检查 `\"model\" in config.compile.components` 与模型实际包装结果；当外层仍是 eager `CheckpointWrapper` 或模型未实际编译时，自动复用/回退 eager 边界卸载路径（避免颠倒 DeepSeek-V4 CP 的 AC/compile 包装顺序）。",
+                "createdAt": "2026-12-12T11:27:27+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/cpu_offload/activation_offload.py:488",
+                "body": "[P2] `activation_offload_prefetch_depth` 默认值 `2` 无条件作用于 eager 路径，导致既有 eager 卸载任务静默多预取一组并抬升峰值显存 `configs.py:350` 将 `activation_offload_prefetch_depth` 描述为编译态反向参数（默认 `2`），但此处 `unpack()` 未区分 `self.compiled`，导致已有 eager `--training.enable-activation-offload` 任务在未修改任何参数时，首次 `WAIT_DEVICE` 前预取组数由基线 `0.3.0` 的 `1` 组变为 `2` 组。 **真实模型 A/B 实测**（eager `FullAC`）： - 8 卡 43 层 DeepSeek-V4 Flash（4K，单层边界激活 `128.0 MiB`）：基线 `0.3.0` 首次等待前提交 `['42', '41']`，峰值显存 **`39.84 GiB`**；本 PR 默认提交 **`['42', '41', '40']`**，峰值显存升至 **`39.96 GiB`（`+0.12 GiB`）**；显式传入 `--training.activation-offload-prefetch-depth 1` 后恢复为 `['42', '41']` 与 `39.84 GiB`。 - 2 卡 DeepSeek-V4（4K 确定性）同样复现峰值显存 `+0.02 GiB` 回升；外推至 64K 序列时单层边界激活约 `2 GiB`，既有 eager 长序列任务将无感知多占约 `2 GiB` 显存。 **建议**：保持 eager 默认预取深度为 `1`、compiled 默认为 `2`（例如配置默认值设为 `None` 按实际模式解析），确保既有 eager 任务零显存与调度回归，并同步校正 `configs.py` docstring。",
+                "createdAt": "2026-12-12T11:27:28+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/cpu_offload/activation_offload.py:264",
+                "body": "[P2] 编译块外层挂载 `saved_tensors_hooks` 后，原样返回驻留的未卸载张量缺少原生原地修改版本检查 当 `pack()` 对排除项（参数/buffer/共享输入）、过小张量、重复张量或输出别名等未卸载张量直接原样返回 `value` 时，PyTorch 原生 `SavedVariable` 的 version counter 校验会被绕过；若后续逻辑在前向后、反向前原地修改该共享张量，反向不会报错而是静默计算出错误梯度。 **实测边界说明**：在 8 卡 43 层 DeepSeek-V4 Flash（2 步审计 `raw_packed=3058`）及 2 卡确定性对照中，当前默认 DeepSeek-V4 训练实测为 `0` 次版本漂移且 TensorBoard 标量 bit-wise 一致；该机制在基线 `0.3.0` eager 卸载中亦已存在，但本 PR 将 hook 覆盖范围扩大到了编译块全部跨前后向 saved tensor。 **建议**：在 `pack()` 返回驻留未卸载张量时（涵盖非候选、重复及输出别名路径）使用轻量包装记录 `(value.detach(), value._version)`，并在 `unpack()` 返回前校验 `tensor._version == saved_version`（不一致则显式抛出 `RuntimeError`），低成本补齐 eager 与 compiled 路径的原地修改安全兜底。",
+                "createdAt": "2026-12-12T11:27:30+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "tests/unit_tests/extensions/cpu_offload/test_activation_offload.py:533",
+                "body": "[P2] 补齐回归单测覆盖、隔离全局 RNG，并修正 PR 描述笔误与特性文档同步 1. **测试替换过重与全局状态污染**：本用例在 L533 整体替换了 `sched._candidate` 为 `_cpu_cand`，未端到端经过生产筛选逻辑（建议减少替换并显式断言具体排除对象）；同时 L501 调用了全局 `torch.manual_seed(0)` 但未恢复 RNG 状态。 2. **缺失关键边界回归用例**：结合上述修复，建议补充以下单测： - 驻留未卸载共享输入原地改写报版本错误 + 无改写正常反向对照； - `CP>1` 先编译内层再包 `FullAC` 及仅编译 `loss` 时的回退安装测试； - 至少 3 层 eager 模式下断言首次 `WAIT_DEVICE` 前仅提交本组与前一组 H2D； - 在 `tests/unit_tests/override/common/test_swap_optimizer.py` 中补充 `DistMuon` 多步、大小分组、单组/双组常驻上限测试（当前 Muon 配置断言放在本文件中）。 3. **描述与文档核对**：PR 描述“如何测试”中的 `test_optimizer_swap.py` 存在文件名笔误（实际为 `test_swap_optimizer.py`）；同时建议在 `docs/feature_guides/activation_offload.md` 与 `docs/feature_guides/muon_optimizer.md` 同步补充编译态激活卸载、预取默认值、锁页缓存及 Muon 窗口配置说明。",
+                "createdAt": "2026-12-12T11:27:32+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1542,
+            "title": "[perf] DeepSeek-V4/V4.1 CP single-gather cmp_k/idx_k and fast CPU metadata",
+            "author": "hitwdy",
+            "mergedAt": "2026-12-12T14:55:19+08:00",
+            "lines": 954,
+            "reviews": 9,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "zhaowei1936",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1542",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/patches/torchtitan/models/common/attention_metadata.py:177",
+                "body": "[P3] 当前 `if not enabled: yield; return` 会在外层已开启 `defer_global_aicpu_metadata(True)` 时导致内层 `defer_global_aicpu_metadata(False)` 无法覆盖（`should_defer_global_aicpu_metadata()` 仍返回 `True`）。 建议直接统一写为： ```python token = _DEFER_GLOBAL_AICPU_METADATA.set(bool(enabled)) try: yield finally: _DEFER_GLOBAL_AICPU_METADATA.reset(token) ```",
+                "createdAt": "2026-12-11T20:06:58+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/models/deepseek_v4/context_parallel.py:298",
+                "body": "[P2] `ContextParallelIndexer41.forward`（L298-L337）复制了 `Indexer41.forward`（`torchtitan_npu/models/deepseek_v4_1/indexer.py:479-512`）的整个 `FULL` 分支逻辑（`k_norm(wk(latent))`、`rope`、`wq_b(qr)`、`weights_proj` 缩放及 `inner_indexer` 调用），后续修改父类前向时 CP 路径容易静默漂移。 另外，此处未像 `ContextParallelCompressor41.forward`（L249）那样判断 `xchg is not None` 即触发 `_gather_cp_replicated`，两侧边界条件也不对称。 建议在 `Indexer41` 中抽取 `_project_index_keys(...)` 保护方法，`ContextParallelIndexer41` 仅覆写 key 投影 + 单次 gather + 重排，其余 query / weights / `inner_indexer` 复用父类实现。",
+                "createdAt": "2026-12-11T20:07:33+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/models/deepseek_v4/context_parallel.py:258",
+                "body": "[P2] 开启 `--extension.quantization.enable-sparse-attention-quantization` 时，`QuantCompressor.forward`（`torchao_npu/quantized_modules/deepseek_v4_1/compressor.py`）是在原 `forward`（即此处的 `ContextParallelCompressor41.forward`）返回**之后**再调用 `fake_quantize_mx_bf16(main_kv)`。 改造前量化输入是本卡分片 `[1, N_local, D]`；本 PR 提前在此处 gather 为全局 `[1, N_global, D]` 后，每张 CP 卡会对全序列重复执行 `CP×` 的 `kv_compress_epilog_v2`/`dequantize_mx_bf16` 计算与临时 `cache`/`slots` 分配（虽因逐行量化+直通 STE 数值等价，但 `CP=8` 放大 8 倍、`CP=128` 放大 128 倍）。 建议评估将伪量化前移到 local pooling 之后、CP gather 之前，或明确标注该协同限制。",
+                "createdAt": "2026-12-11T20:07:34+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/models/deepseek_v4/context_parallel.py:368",
+                "body": "[P2] 将 `cmp_k`/`idx_k` 的跨层传递由 `cp=S(1)`（`1/CP`）改为 `cp=R`（全序列）后，源头层至最后复用层之间的前向驻留与反向 `dcmp_k`/`didx_k` 梯度累积均按全序列长度占用显存。 64K `CP=8` 场景下收益大于开销，但在 `512K`/`1M` + `CP=64/128` 超长序列下单个 `ratio=1` 源层组前向 + 反向缓冲即达数 GiB 级。建议在此处注释中补充说明该显存权衡，并在超长序列回归时关注显存水位。",
+                "createdAt": "2026-12-11T20:07:35+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/override/deepseek_v4/asc_metadata.py:163",
+                "body": "[P2] 量化元数据路径尚未协同接入 `should_defer_global_aicpu_metadata()`： 1. V4.1 量化元数据 `_V41QuantAttentionMetadata.build_aicpu_metadata`（`torchtitan_npu/extensions/adaptor/torchao/components/deepseek_v4_1.py:173-206`）未判断该标记，CP 下仍会构建并丢弃全局 AICPU 元数据； 2. V4 量化元数据 `QuantV4Metadata.build_aicpu_metadata` 会先调此处 `AscV4Metadata.build_aicpu_metadata`（被延后，跳过 L181 的 `cmp_tokens == 0` 校验与 A3 workaround），随后仍无条件调用全局 `quant_lightning_indexer_metadata(asc, ...)`，既浪费一次全局构图，也在极短文档异常场景绕开了 Python `ValueError` 快速失败守卫。 建议同步适配量化元数据构建路径。",
+                "createdAt": "2026-12-11T20:07:36+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/models/deepseek_v4/context_parallel.py:40",
+                "body": "[P3] 本 PR 新增代码调用了两处已弃用接口： 1. 本行（及 L12）`all_gather_tensor_autograd` 运行时会触发 `FutureWarning`，建议改为 `all_gather_single_autograd`； 2. L253、L262、L323 的 `spmd.assert_local_type` 在 `spmd_types` 中已标注 deprecated，建议与 `torchtitan_npu/patches/torchtitan/models/common/aux_loss.py:90` 一致改用 `spmd.assert_type`。",
+                "createdAt": "2026-12-11T20:07:37+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/models/deepseek_v4/context_parallel.py:63",
+                "body": "[P3] 此处注释仍写 `per-peer numel()`，但下方已切换为带 `_SPLIT_SIZE_BIAS` 偏置的 `recv_split_sizes()` / `send_split_sizes()`（`size(0) - _SPLIT_SIZE_BIAS`），建议同步更新注释以免误导。",
+                "createdAt": "2026-12-11T20:07:38+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/models/deepseek_v4/metadata.py:247",
+                "body": "[P2] 请避免 CP=1 时按压缩比重复回传整行 `positions`。这里在 CP 分片前就会执行，V4.1 的 ratio 0、2、1 会对同一份输入做 3 次阻塞式 D2H。A5 单卡 64K、8 篇等长文档的独立建表微基准中，三种 ratio 合计耗时中位数从基线 0.816 ms 增至 1.398 ms。 请在 `Decoder.preprocess_inputs` 调用 `_get_attention_metadata` 时，根据 `parallel_dims.cp_enabled` 选择建表路径。CP=1 沿用原设备侧算法，CP>1 保留本 PR 的 CPU 算法。同一微批内对同一份 `positions` 只计算一次 `cu_seqlens` 和 `lengths`，各 ratio 独立派生压缩边界、余数和后端 metadata，退出本次构建时清理缓存。 按此方案验证，CP=1 的 64K 建表降至 0.329 ms，完整位置回传从 3 次降至 0 次。请补同总长、不同文档切分的连续两批回归，检查各 ratio 边界与基线一致且不跨批复用，并复测 CP=1 的 4K / 64K 耗时。",
+                "createdAt": "2026-12-12T10:56:15+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/models/deepseek_v4/context_parallel.py:270",
+                "body": "[P2] 请在这里和 L299 的 `idx_k_flat` 一起跳过恒等重排。单文档 `doc_chunk` 下各 rank 已持有连续的全局区间，gather 后顺序正确，`index_select` 仍会复制整行。A5 单卡按 1M、CP=128、ratio=1 生成 metadata 并模拟 BF16 gather 输出，主键和索引键的单次重排分别额外分配 1 GiB 和 256 MiB，直接复用原张量后两处新增分配均为 0。 请把“可本地池化”和“gather 后需要重排”分开判断。在 CPU 建表时识别恒等置换，保留本地池化和单次 gather，恒等时直接返回 gather 结果。不要只把 `cmp_gather_to_flat` 设成 `None`，否则 L249 会回退到 all-to-all，L289 也会切换位置来源。避免在 NPU 前向用 `torch.equal` 引入同步。 请覆盖单文档 `doc_chunk` 复用存储、多文档和单文档 `doc_zigzag` 仍正确重排、未对齐输入正常回退。若编译路径也启用该优化，请确认单文档与多文档交替时不会新增重编译。",
+                "createdAt": "2026-12-12T10:56:24+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1547,
+            "title": "[fix] DeepSeek-V4.1 Engram: bound Host sparse grad accumulation and chunk SparseAdam updates",
+            "author": "YueGuoDora",
+            "mergedAt": "2026-12-12T10:25:30+08:00",
+            "lines": 703,
+            "reviews": 8,
+            "score": 3.0,
+            "reviewer": "xuyujun",
+            "level": "达标",
+            "summary": "【MR评价】评价分数:3, 评价意见：根因定位准确，Host Engram 互斥分块稀疏梯度累积与 32k 行分块 `SparseAdam` 方案在保持 `SparseAdam` 类型、hooks 与 DCP 状态布局不变前提下显著降低 Host 内存峰值并提升 64k/CP8 吞吐；当前存在混入无关提交 `b25e178a`（`stat/needs-squash`）、`optimizer.py` `ruff format` 缺空行及部分重写路径单测缺口，需 rebase 去重、补齐单测并通过 CI 后合入。 编码规范遵守度：核心代码符合架构边界且无 ruff lint 告警，但 PR 混入已合入的 `checkpoint.py` 提交（2 commits 未 squash）、`optimizer.py` 顶层函数间缺少 1 个空行会导致 `ruff format` 失败，且标题偏分支名风格、CI 尚未运行； 代码设计：互斥有序块累积 + `profile_hook_step` 绑定分块 `SparseAdam` 与既有容器多继承体系兼容性好、解耦清晰；建议优化 `_accumulate_cpu_rows` 高累积下的 `u_vals[miss]` 重复拷贝、补齐 `consume_pending_grad_blocks` 能力探测并用 `pop()` 去除 `type: ignore`； DT质量：新增 CPU 单测扎实覆盖多微批累积、裁剪、分块更新对齐、零命中步与 hooks/`LRScheduler`，且附 12M 行基准与 8 卡 A5 实测；但重写的 `reduce_sparse_gradient_across_replicas` 与 `p.grad` 回退分支尚缺 UT 覆盖，新单测存在全局 `torch.manual_seed` 隔离瑕疵，建议补齐并补充 8 卡端到端 loss/grad_norm 对齐指标;",
+            "nonstandardReviewer": "",
+            "nonstandardReason": "",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1547",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/torchtitan/components/checkpoint.py:43",
+                "body": "[P1] PR 混入了已合入的无关提交 `b25e178a`（`stat/needs-squash`），且尚未运行 CI 当前 PR 包含 2 个提交，其中 `b25e178adadf`（修改本文件 `verify_hash_manifest` 注释）已通过 `!1452` （`5d79d1c3`）合入 `0.3.0` 分支，属于无关改动并触发了 `stat/needs-squash` 标签。请基于最新 `0.3.0`（`9303dc54`）rebase，剔除该无关提交与 `checkpoint.py` 改动并 squash 为单 commit，推送后评论 `/compile` 通过完整 CI。",
+                "createdAt": "2026-12-11T12:07:39+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/torchtitan/components/optimizer/optimizer.py:414",
+                "body": "[P2] `HostSparseOptimizersContainer.step()` 缺少 `consume_pending_grad_blocks` 能力探测，与同类回退协议不一致 前文 `_table_has_pending_grad` 与 `_sparse_grad_squared_norm` 均通过 `getattr(..., None)` 对仅实现旧 `pending_sparse_grad()` 协议的自定义/stub 表做了兼容回退；但此处 `table_by_param` 无条件收入所有 `uses_host_offload=True` 的表并计入 `chunked_params`，随后 `_chunked_sparse_adam_step` 直接调用 `table.consume_pending_grad_blocks()`，若遇到未实现分块接口的表会直接抛 `AttributeError`。建议仅将 `hasattr(table, \"consume_pending_grad_blocks\")` 的表纳入 `table_by_param`，其余表自然走现有的 `table.weight not in chunked_params` 兼容分支。",
+                "createdAt": "2026-12-11T12:07:41+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/models/deepseek_v4_1/engram/host.py:352",
+                "body": "[P2] `_accumulate_cpu_rows` 在高梯度累积下每次命中都会整块重拷贝未命中 `u_vals` 此处每命中一个历史块就执行 `u_vals = u_vals[miss]`。在 `grad_accum=32` 的长序列场景下，高频 n-gram 会导致后期微批几乎与全部历史块都有交集，单微批可能连续拷贝剩余未命中行多达 `grad_accum - 1` 次（每次百 MiB 级临时张量），增加 CPU 拷贝耗时与 `mimalloc` 分配抖动。 建议维护一个轻量布尔掩码 `alive = torch.ones(u_ids.numel(), dtype=torch.bool)`（或剩余索引），循环内只对当前命中子集执行 `b_vals.index_add_`，循环结束后仅切片拷贝一次 `u_ids[alive]` / `u_vals[alive]` 再追加。",
+                "createdAt": "2026-12-11T12:07:42+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/torchtitan/components/optimizer/optimizer.py:137",
+                "body": "[P3] 建议用 `pop()` 逐项释放块，消除 `# type: ignore[call-overload]` 此处 `blocks[bi] = None` 以及 `torchtitan_npu/models/deepseek_v4_1/engram/host.py:268-269` 的 `gathered_ids[replica] = None` / `gathered_values[replica] = None` 均向非 Optional 的 `list` 写入 `None` 并依赖 `# type: ignore[call-overload]`。改为 `blocks.reverse(); while blocks: b_ids, b_vals = blocks.pop()`（以及 `host.py` 中 `gathered_ids.pop(0)` / `gathered_values.pop(0)`）可保持相同的逐项顺序释放语义，同时彻底去除类型压制。",
+                "createdAt": "2026-12-11T12:07:43+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/models/deepseek_v4_1/engram/host.py:383",
+                "body": "[P3] `pending_sparse_grad_stats()` 在全仓无调用点与单测 新增的 `pending_sparse_grad_stats()` 在生产代码与测试中均无任何调用；若仅为本地基准调试辅助建议移除，若计划作为稳定观测接口保留，建议补充对应单测。",
+                "createdAt": "2026-12-11T12:07:45+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/torchtitan/components/optimizer/optimizer.py:94",
+                "body": "[P3] 建议优化 PR 标题、核对 Checklist 并补充 8 卡端到端 `loss` / `grad_norm` 对齐指标 1. 当前 PR 标题 `[fix] cp8-swap-engram-host-mem` 偏分支名风格，建议改为清晰的 commit 标题（例如 `[fix] DeepSeek-V4.1 Engram: bound Host sparse grad accumulation and chunk SparseAdam updates`）； 2. 本 PR 未涉及文档变更，Checklist 中「我已经更新了相应的文档」建议取消勾选以保持准确； 3. 精度验证已给出 5 步 CPU 对齐表，建议在 8 卡 A5 端到端实测表中顺带补一列修复前后的 `loss` / `grad_norm` 对比，使端到端无损证据更完整。",
+                "createdAt": "2026-12-11T12:07:46+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/extensions/torchtitan/components/optimizer/optimizer.py:220",
+                "body": "实际位置是 `torchtitan_npu/extensions/torchtitan/components/optimizer/optimizer.py:220-221`。 一般(S2): 【CI lint】新增函数 `_install_chunked_sparse_adam_step` 与后面的 `@torch.no_grad()` 之间少了一个空行。用仓库 pinned 的 ruff 0.14.14 按 `pyproject.toml` 对比：base 是「already formatted」，当前 head 被判为「Would reformat」。`.pre-commit-config.yaml` 的 `ruff-format` 钩子会对本文件执行格式化并因此失败（仓库规则要求完整 pre-commit 通过）。实际位置是 `optimizer.py:221`（空行处），在该处补一个空行即可。 问题编号：R1547-001 <!-- pilot-issue:944:1 --> <!-- pilot-review:1c14ca8bc5b14b57a739994a4b931a5f:3dbd47ab195b8be6cf66be9b --> 审查版本：`bb15bbf5020e897cfd71963f3e36d5c9ca5b98dc`",
+                "createdAt": "2026-12-11T12:34:47+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/extensions/torchtitan/components/optimizer/optimizer.py:177",
+                "body": "一般(S2): 【CI lint】这里直接访问了私有子模块 `torch.optim._functional.sparse_adam`，但没有显式 import。用仓库 pinned 的 pyrefly 0.45.1 + `pyproject.toml` 对比 base/head：base 没有该诊断，head 新增一条 `implicit-import` ERROR（配置里只有 `patches/**` 关闭了该诊断，本文件没有）。pre-commit 的 `pyrefly` 钩子对整个仓库执行，会因此报错。建议显式 `from torch.optim import _functional` 后再调用；另外该分支只在稀疏梯度 indices 维数不为 1 时才会走到，Host Engram 的 `1×nnz` 索引不会进入这里。 问题编号：R1547-002 <!-- pilot-issue:944:2 --> <!-- pilot-review:1c14ca8bc5b14b57a739994a4b931a5f:6ffb317f75320e8ad71555a1 --> 审查版本：`bb15bbf5020e897cfd71963f3e36d5c9ca5b98dc`",
+                "createdAt": "2026-12-11T12:34:49+08:00"
+              },
+              {
+                "type": "MR评价",
+                "author": "xuyujun",
+                "path": "",
+                "body": "【MR评价】评价分数:3, 评价意见：根因定位准确，Host Engram 互斥分块稀疏梯度累积与 32k 行分块 `SparseAdam` 方案在保持 `SparseAdam` 类型、hooks 与 DCP 状态布局不变前提下显著降低 Host 内存峰值并提升 64k/CP8 吞吐；当前存在混入无关提交 `b25e178a`（`stat/needs-squash`）、`optimizer.py` `ruff format` 缺空行及部分重写路径单测缺口，需 rebase 去重、补齐单测并通过 CI 后合入。 编码规范遵守度：核心代码符合架构边界且无 ruff lint 告警，但 PR 混入已合入的 `checkpoint.py` 提交（2 commits 未 squash）、`optimizer.py` 顶层函数间缺少 1 个空行会导致 `ruff format` 失败，且标题偏分支名风格、CI 尚未运行； 代码设计：互斥有序块累积 + `profile_hook_step` 绑定分块 `SparseAdam` 与既有容器多继承体系兼容性好、解耦清晰；建议优化 `_accumulate_cpu_rows` 高累积下的 `u_vals[miss]` 重复拷贝、补齐 `consume_pending_grad_blocks` 能力探测并用 `pop()` 去除 `type: ignore`； DT质量：新增 CPU 单测扎实覆盖多微批累积、裁剪、分块更新对齐、零命中步与 hooks/`LRScheduler`，且附 12M 行基准与 8 卡 A5 实测；但重写的 `reduce_sparse_gradient_across_replicas` 与 `p.grad` 回退分支尚缺 UT 覆盖，新单测存在全局 `torch.manual_seed` 隔离瑕疵，建议补齐并补充 8 卡端到端 loss/grad_norm 对齐指标;",
+                "createdAt": "2026-12-11T12:07:48+08:00"
+              }
+            ]
+          },
           {
             "id": 1526,
             "title": "[perf] isolate CP communication process group from DP/FSDP",
@@ -187363,12 +188407,12 @@
             "rated_prs": 28,
             "poor_prs": 0,
             "excellent_prs": 2,
-            "review_comments": 825,
-            "scored_prs": 108,
+            "review_comments": 852,
+            "scored_prs": 109,
             "scored_poor": 13,
             "scored_excellent": 7,
             "nonstandard_prs": 80,
-            "review_prs": 245
+            "review_prs": 248
           },
           {
             "name": "depeng1994",
@@ -187408,12 +188452,12 @@
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 368,
+            "review_comments": 370,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
             "nonstandard_prs": 0,
-            "review_prs": 176
+            "review_prs": 177
           },
           {
             "name": "zhaowei1936",
@@ -187427,14 +188471,14 @@
             "scored_prs": 22,
             "scored_poor": 1,
             "scored_excellent": 3,
-            "nonstandard_prs": 41,
+            "nonstandard_prs": 43,
             "review_prs": 40
           },
           {
             "name": "hitwdy",
-            "submit_prs": 56,
-            "submit_lines": 72859,
-            "received_reviews": 255,
+            "submit_prs": 58,
+            "submit_lines": 74847,
+            "received_reviews": 276,
             "rated_prs": 26,
             "poor_prs": 0,
             "excellent_prs": 3,
@@ -187597,10 +188641,10 @@
           },
           {
             "name": "YueGuoDora",
-            "submit_prs": 14,
-            "submit_lines": 9953,
-            "received_reviews": 86,
-            "rated_prs": 8,
+            "submit_prs": 15,
+            "submit_lines": 10656,
+            "received_reviews": 94,
+            "rated_prs": 9,
             "poor_prs": 1,
             "excellent_prs": 3,
             "review_comments": 7,
@@ -188797,14 +189841,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       },
@@ -201765,14 +202809,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       }
@@ -201858,15 +202902,276 @@
           ]
         },
         "metrics": {
-          "mergedPrs": 925,
-          "lines": 1380817,
-          "reviewComments": 3483,
-          "ratedPrs": 463,
+          "mergedPrs": 928,
+          "lines": 1383508,
+          "reviewComments": 3512,
+          "ratedPrs": 464,
           "averageScore": 3.01,
           "poorPrs": 35,
           "excellentPrs": 71
         },
         "prs": [
+          {
+            "id": 1545,
+            "title": "[feat][perf] Support compiled NovaSwap activation offload, pinned slab cache and Muon swap config",
+            "author": "hitwdy",
+            "mergedAt": "2026-12-12T14:55:45+08:00",
+            "lines": 1034,
+            "reviews": 12,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "zhaowei1936",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1545",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/config/configs.py:413",
+                "body": "[P1] `TrainingConfig.__post_init__` 未调用基类 `__post_init__`，会静默跳过上游字段校验 同文件 `ParallelismConfig.__post_init__` 显式调用了 `_BaseParallelismConfig.__post_init__(self)`，而此处覆写 `__post_init__` 后未调用基类方法；若上游 `_BaseTrainingConfig` 定义了 `__post_init__`（例如后续版本对 `num_tokens_per_microbatch_per_dp_rank` / `max_context_length` 的校验），所有上游校验都会被静默屏蔽。建议在方法开头补充 `if hasattr(_BaseTrainingConfig, \"__post_init__\"): _BaseTrainingConfig.__post_init__(self)`。",
+                "createdAt": "2026-12-11T17:27:16+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/cpu_offload/activation_offload.py:269",
+                "body": "[P2] `skip_last_layers=0` 时遗漏挂载 `_attach_backward_prefetch`，反向首拍预取静默失效 目前 `_attach_backward_prefetch(out)` 仅在 `if _skip:` 分支内调用；当用户配置合法值 `--training.activation-offload-skip-last-layers=0` 时，最后一层（`_is_last=True`）走的是非 `_skip` 分支，导致 `loss` / `lm_head` 反向阶段不会预取最后一层已卸载的激活，进入该层 `unpack` 时会同步空等 H2D。 建议在 `self._finish_group(group, output)` 之后同样补充 `if _is_last: self._attach_backward_prefetch(output)`。",
+                "createdAt": "2026-12-11T17:27:17+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/override/common/optimizer.py:1456",
+                "body": "[P2] `HostSparseOptimizerStateSwapContainer.Config` 破坏继承契约，且 `swap_optimizer` 在 `enable_cpu_offload` 下静默忽略 Muon 参数 1. 此处移除了 `OptimizerStateSwapContainer.Config` 基类后，`isinstance(cfg, OptimizerStateSwapContainer.Config)` 对 `HostSparseOptimizerStateSwapContainer.Config` 变为 `False`；建议参照同文件 `CpuOffloadHostSparseNpuStateOptimizersContainer.Config` 补写明确 docstring 警示调用方，并补充对 `HostSparseOptimizersContainer.Config` 派生及 `_MuonSwapAdapter` 参数生效的验证。 2. 下方 `swap_optimizer` 在 `getattr(cfg, \"_cpu_offload\", False)` 为真时直接 `return cpu_offload(cfg)`，若用户同时显式传入了 `muon_swap_resident_groups` 或 `muon_swap_group_max_mb`，两项配置会被静默忽略且无任何提示；建议按仓库规范记录 warning（或显式报错提示两者互斥）。",
+                "createdAt": "2026-12-11T17:27:19+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/torchtitan/trainer.py:281",
+                "body": "[P2] `PinnedCpuStorage.configure()` 与 `TrainerEx` 存在跨实例状态残留及 `slab_default_bytes` 不一致 1. 此处使用 `if pinned_cache_gb != 0:` 守卫，导致同进程内若前一个 `TrainerEx` 设置过非零缓存，后续设置 `novaswap_pinned_cache_gb=0`（明确文档化为“关闭缓存”）的 `TrainerEx` 无法将全局池重置回 `0`；此外该调用位于 `super().__init__(config)` 之后，若初始化期间已有 NovaSwap 分配则首批 slab 按旧配置创建。 2. `torchtitan_npu/extensions/novaswap/storage/pinned_cpu_memory_pool.py:86` 在 `cls._pool is not None` 且把 `max_cached_bytes` 调整为小于 `1 GiB` 的正数时，仅更新了 `cls._pool.max_cached_bytes`，未同步将 `cls._pool.slab_default_bytes` 收窄为 `min(base.slab_default_bytes, new_max)`（与 `_get_pool_unlocked` 新建池逻辑不一致）。",
+                "createdAt": "2026-12-11T17:27:20+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/cpu_offload/activation_offload.py:91",
+                "body": "[P3] 清理未使用的死属性 `self._total_installed_layers` `self._total_installed_layers` 仅在此处与 `_install_compiled` 中赋值，全文件无任何读取点，建议直接移除。",
+                "createdAt": "2026-12-11T17:27:21+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/cpu_offload/activation_offload.py:184",
+                "body": "[P3] 建议明确 `_record_excluded_ptrs` 对主隐藏态入参位置的约定 此处假设主激活总是以第一个位置参数 `args[0]` 传入，并将 `*args[1:]` 与 `*kwargs.values()` 全部加入 `excluded_ptrs`。若后续有 compiled block 以关键字参数传入主隐藏态（`args == ()`），该层激活会被静默跳过卸载；建议在 docstring/注释中注明该位置参数约定，或在 `not args` 时做相应保护。",
+                "createdAt": "2026-12-11T17:27:23+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/cpu_offload/activation_offload.py:432",
+                "body": "[P3] 历史 storage 异常保护讨论可顺手标记 Resolve 当前版本已将 `_has_compact_activation_storage(value)` 调整到 `excluded_ptrs` 指针查询之前并补充了回归单测，此前关于 storage 查询异常保护的未关闭行内讨论（`#209080945`）已实质闭环，建议顺手在页面点击 Resolve。",
+                "createdAt": "2026-12-11T17:27:24+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/override/common/optimizer.py:762",
+                "body": "[P1] `muon_swap_resident_groups=1` 在真实多步 `DistMuon` 训练中触发断言崩溃，且常驻组数上限未真正生效 当前 `_MuonSwapAdapter.__init__`（L762）与 `swap_optimizer`（L1435）显式接受 `muon_swap_resident_groups >= 1`，但存在两处行为与契约冲突： 1. **合法单组配置运行期崩溃**：`prepare_local`（L1192）在当前组仍处于 `H2D_WAITED`、尚未完成计算和 D2H 时即调用 `prefetch_successor` 预取下一组；当相邻两组总字节超过 `_resident_budget = 2 * resident_groups * group_max_bytes` 时，`_reserve`（L939–941）试图驱逐队首活组，直接触发 `AssertionError: Cannot evict a live Muon group`。 2. **常驻组数上限未受约束**：`_reserve` 仅按字节预算淘汰而不限制 `len(self._resident_groups)`，导致小分组场景下实际同时驻留组数远超声明的 `resident_groups`。 **真实模型复现结果**： - 8 卡 43 层 DeepSeek-V4 Flash（4K，`DistMuon`）：`muon_swap_resident_groups=1, muon_swap_group_max_mb=128` 第 1 步通过（峰值驻留 4 组），**第 2 步全 8 卡抛出 `AssertionError: Cannot evict a live Muon group`**；保持默认 `group_max_mb=512` 设 `resident_groups=1` 虽可跑通，但实测 **`max_resident_groups_seen=7`**（`1021.75 MiB`）。 - 2 卡 DeepSeek-V4：`resident_groups=1, group_max_mb=2` **第 1 步即抛同样断言**；仅改为 `resident_groups=2` 后 3 步通过且 TensorBoard 标量与关闭 swap bit-wise 一致（但仍驻留 4 组）。 **建议**：若需支持单组模式，请在 `_reserve` 中同时限制组数与字节预算，并在当前组活跃且无余量时延后预取（待当前组进入 D2H 后再恢复后继组）；若仅支持双缓冲，请显式拒绝 `< 2` 并同步澄清参数为字节预算而非严格组数上限。",
+                "createdAt": "2026-12-12T11:27:25+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/torchtitan/trainer.py:291",
+                "body": "[P1] 仅凭 `config.compile.enable` 选择编译态激活卸载，导致 3 类合法多卡/编译配置启动即崩溃 此处直接将 `compiled = config.compile.enable` 传入 `ActivationBoundaryOffload`，而 `_install_compiled`（`activation_offload.py:204-223`）只查找外层已编译的 `CheckpointWrapper` 或顶层 `layers` 块，未核对 `config.compile.components` 及模型实际编译包装形态。 **真实多卡训练启动复现**（以下 3 种合法配置均在初始化即抛 `ValueError: compiled activation offload requires at least one compiled transformer block`）： 1. DeepSeek-V4 `CP=2` + `FullAC` + `--compile.enable --compile.components model` + `--training.enable-activation-offload`（`deepseek_v4/parallelize.py` 为保护 CP 通信重算顺序采用先编译内层 block 再套 `CheckpointWrapper`，外层 wrapper 的 `_compiled_call_impl` 为 `None`）； 2. DeepSeek-V4 `--compile.enable --compile.components loss` + `FullAC` + `--training.enable-activation-offload`（仅编译 loss，模型层为 eager）； 3. DeepSeek-V4.1 在 A3 `CP=2` 下开启 `--compile.enable` + `--training.enable-activation-offload`（`skip_compile_under_cp()` 局部关闭模型编译并打印 warning，但外部 `config.compile.enable` 仍为 `True`）。 **建议**：同时检查 `\"model\" in config.compile.components` 与模型实际包装结果；当外层仍是 eager `CheckpointWrapper` 或模型未实际编译时，自动复用/回退 eager 边界卸载路径（避免颠倒 DeepSeek-V4 CP 的 AC/compile 包装顺序）。",
+                "createdAt": "2026-12-12T11:27:27+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/cpu_offload/activation_offload.py:488",
+                "body": "[P2] `activation_offload_prefetch_depth` 默认值 `2` 无条件作用于 eager 路径，导致既有 eager 卸载任务静默多预取一组并抬升峰值显存 `configs.py:350` 将 `activation_offload_prefetch_depth` 描述为编译态反向参数（默认 `2`），但此处 `unpack()` 未区分 `self.compiled`，导致已有 eager `--training.enable-activation-offload` 任务在未修改任何参数时，首次 `WAIT_DEVICE` 前预取组数由基线 `0.3.0` 的 `1` 组变为 `2` 组。 **真实模型 A/B 实测**（eager `FullAC`）： - 8 卡 43 层 DeepSeek-V4 Flash（4K，单层边界激活 `128.0 MiB`）：基线 `0.3.0` 首次等待前提交 `['42', '41']`，峰值显存 **`39.84 GiB`**；本 PR 默认提交 **`['42', '41', '40']`**，峰值显存升至 **`39.96 GiB`（`+0.12 GiB`）**；显式传入 `--training.activation-offload-prefetch-depth 1` 后恢复为 `['42', '41']` 与 `39.84 GiB`。 - 2 卡 DeepSeek-V4（4K 确定性）同样复现峰值显存 `+0.02 GiB` 回升；外推至 64K 序列时单层边界激活约 `2 GiB`，既有 eager 长序列任务将无感知多占约 `2 GiB` 显存。 **建议**：保持 eager 默认预取深度为 `1`、compiled 默认为 `2`（例如配置默认值设为 `None` 按实际模式解析），确保既有 eager 任务零显存与调度回归，并同步校正 `configs.py` docstring。",
+                "createdAt": "2026-12-12T11:27:28+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/cpu_offload/activation_offload.py:264",
+                "body": "[P2] 编译块外层挂载 `saved_tensors_hooks` 后，原样返回驻留的未卸载张量缺少原生原地修改版本检查 当 `pack()` 对排除项（参数/buffer/共享输入）、过小张量、重复张量或输出别名等未卸载张量直接原样返回 `value` 时，PyTorch 原生 `SavedVariable` 的 version counter 校验会被绕过；若后续逻辑在前向后、反向前原地修改该共享张量，反向不会报错而是静默计算出错误梯度。 **实测边界说明**：在 8 卡 43 层 DeepSeek-V4 Flash（2 步审计 `raw_packed=3058`）及 2 卡确定性对照中，当前默认 DeepSeek-V4 训练实测为 `0` 次版本漂移且 TensorBoard 标量 bit-wise 一致；该机制在基线 `0.3.0` eager 卸载中亦已存在，但本 PR 将 hook 覆盖范围扩大到了编译块全部跨前后向 saved tensor。 **建议**：在 `pack()` 返回驻留未卸载张量时（涵盖非候选、重复及输出别名路径）使用轻量包装记录 `(value.detach(), value._version)`，并在 `unpack()` 返回前校验 `tensor._version == saved_version`（不一致则显式抛出 `RuntimeError`），低成本补齐 eager 与 compiled 路径的原地修改安全兜底。",
+                "createdAt": "2026-12-12T11:27:30+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "tests/unit_tests/extensions/cpu_offload/test_activation_offload.py:533",
+                "body": "[P2] 补齐回归单测覆盖、隔离全局 RNG，并修正 PR 描述笔误与特性文档同步 1. **测试替换过重与全局状态污染**：本用例在 L533 整体替换了 `sched._candidate` 为 `_cpu_cand`，未端到端经过生产筛选逻辑（建议减少替换并显式断言具体排除对象）；同时 L501 调用了全局 `torch.manual_seed(0)` 但未恢复 RNG 状态。 2. **缺失关键边界回归用例**：结合上述修复，建议补充以下单测： - 驻留未卸载共享输入原地改写报版本错误 + 无改写正常反向对照； - `CP>1` 先编译内层再包 `FullAC` 及仅编译 `loss` 时的回退安装测试； - 至少 3 层 eager 模式下断言首次 `WAIT_DEVICE` 前仅提交本组与前一组 H2D； - 在 `tests/unit_tests/override/common/test_swap_optimizer.py` 中补充 `DistMuon` 多步、大小分组、单组/双组常驻上限测试（当前 Muon 配置断言放在本文件中）。 3. **描述与文档核对**：PR 描述“如何测试”中的 `test_optimizer_swap.py` 存在文件名笔误（实际为 `test_swap_optimizer.py`）；同时建议在 `docs/feature_guides/activation_offload.md` 与 `docs/feature_guides/muon_optimizer.md` 同步补充编译态激活卸载、预取默认值、锁页缓存及 Muon 窗口配置说明。",
+                "createdAt": "2026-12-12T11:27:32+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1542,
+            "title": "[perf] DeepSeek-V4/V4.1 CP single-gather cmp_k/idx_k and fast CPU metadata",
+            "author": "hitwdy",
+            "mergedAt": "2026-12-12T14:55:19+08:00",
+            "lines": 954,
+            "reviews": 9,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "zhaowei1936",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1542",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/patches/torchtitan/models/common/attention_metadata.py:177",
+                "body": "[P3] 当前 `if not enabled: yield; return` 会在外层已开启 `defer_global_aicpu_metadata(True)` 时导致内层 `defer_global_aicpu_metadata(False)` 无法覆盖（`should_defer_global_aicpu_metadata()` 仍返回 `True`）。 建议直接统一写为： ```python token = _DEFER_GLOBAL_AICPU_METADATA.set(bool(enabled)) try: yield finally: _DEFER_GLOBAL_AICPU_METADATA.reset(token) ```",
+                "createdAt": "2026-12-11T20:06:58+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/models/deepseek_v4/context_parallel.py:298",
+                "body": "[P2] `ContextParallelIndexer41.forward`（L298-L337）复制了 `Indexer41.forward`（`torchtitan_npu/models/deepseek_v4_1/indexer.py:479-512`）的整个 `FULL` 分支逻辑（`k_norm(wk(latent))`、`rope`、`wq_b(qr)`、`weights_proj` 缩放及 `inner_indexer` 调用），后续修改父类前向时 CP 路径容易静默漂移。 另外，此处未像 `ContextParallelCompressor41.forward`（L249）那样判断 `xchg is not None` 即触发 `_gather_cp_replicated`，两侧边界条件也不对称。 建议在 `Indexer41` 中抽取 `_project_index_keys(...)` 保护方法，`ContextParallelIndexer41` 仅覆写 key 投影 + 单次 gather + 重排，其余 query / weights / `inner_indexer` 复用父类实现。",
+                "createdAt": "2026-12-11T20:07:33+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/models/deepseek_v4/context_parallel.py:258",
+                "body": "[P2] 开启 `--extension.quantization.enable-sparse-attention-quantization` 时，`QuantCompressor.forward`（`torchao_npu/quantized_modules/deepseek_v4_1/compressor.py`）是在原 `forward`（即此处的 `ContextParallelCompressor41.forward`）返回**之后**再调用 `fake_quantize_mx_bf16(main_kv)`。 改造前量化输入是本卡分片 `[1, N_local, D]`；本 PR 提前在此处 gather 为全局 `[1, N_global, D]` 后，每张 CP 卡会对全序列重复执行 `CP×` 的 `kv_compress_epilog_v2`/`dequantize_mx_bf16` 计算与临时 `cache`/`slots` 分配（虽因逐行量化+直通 STE 数值等价，但 `CP=8` 放大 8 倍、`CP=128` 放大 128 倍）。 建议评估将伪量化前移到 local pooling 之后、CP gather 之前，或明确标注该协同限制。",
+                "createdAt": "2026-12-11T20:07:34+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/models/deepseek_v4/context_parallel.py:368",
+                "body": "[P2] 将 `cmp_k`/`idx_k` 的跨层传递由 `cp=S(1)`（`1/CP`）改为 `cp=R`（全序列）后，源头层至最后复用层之间的前向驻留与反向 `dcmp_k`/`didx_k` 梯度累积均按全序列长度占用显存。 64K `CP=8` 场景下收益大于开销，但在 `512K`/`1M` + `CP=64/128` 超长序列下单个 `ratio=1` 源层组前向 + 反向缓冲即达数 GiB 级。建议在此处注释中补充说明该显存权衡，并在超长序列回归时关注显存水位。",
+                "createdAt": "2026-12-11T20:07:35+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/override/deepseek_v4/asc_metadata.py:163",
+                "body": "[P2] 量化元数据路径尚未协同接入 `should_defer_global_aicpu_metadata()`： 1. V4.1 量化元数据 `_V41QuantAttentionMetadata.build_aicpu_metadata`（`torchtitan_npu/extensions/adaptor/torchao/components/deepseek_v4_1.py:173-206`）未判断该标记，CP 下仍会构建并丢弃全局 AICPU 元数据； 2. V4 量化元数据 `QuantV4Metadata.build_aicpu_metadata` 会先调此处 `AscV4Metadata.build_aicpu_metadata`（被延后，跳过 L181 的 `cmp_tokens == 0` 校验与 A3 workaround），随后仍无条件调用全局 `quant_lightning_indexer_metadata(asc, ...)`，既浪费一次全局构图，也在极短文档异常场景绕开了 Python `ValueError` 快速失败守卫。 建议同步适配量化元数据构建路径。",
+                "createdAt": "2026-12-11T20:07:36+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/models/deepseek_v4/context_parallel.py:40",
+                "body": "[P3] 本 PR 新增代码调用了两处已弃用接口： 1. 本行（及 L12）`all_gather_tensor_autograd` 运行时会触发 `FutureWarning`，建议改为 `all_gather_single_autograd`； 2. L253、L262、L323 的 `spmd.assert_local_type` 在 `spmd_types` 中已标注 deprecated，建议与 `torchtitan_npu/patches/torchtitan/models/common/aux_loss.py:90` 一致改用 `spmd.assert_type`。",
+                "createdAt": "2026-12-11T20:07:37+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/models/deepseek_v4/context_parallel.py:63",
+                "body": "[P3] 此处注释仍写 `per-peer numel()`，但下方已切换为带 `_SPLIT_SIZE_BIAS` 偏置的 `recv_split_sizes()` / `send_split_sizes()`（`size(0) - _SPLIT_SIZE_BIAS`），建议同步更新注释以免误导。",
+                "createdAt": "2026-12-11T20:07:38+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/models/deepseek_v4/metadata.py:247",
+                "body": "[P2] 请避免 CP=1 时按压缩比重复回传整行 `positions`。这里在 CP 分片前就会执行，V4.1 的 ratio 0、2、1 会对同一份输入做 3 次阻塞式 D2H。A5 单卡 64K、8 篇等长文档的独立建表微基准中，三种 ratio 合计耗时中位数从基线 0.816 ms 增至 1.398 ms。 请在 `Decoder.preprocess_inputs` 调用 `_get_attention_metadata` 时，根据 `parallel_dims.cp_enabled` 选择建表路径。CP=1 沿用原设备侧算法，CP>1 保留本 PR 的 CPU 算法。同一微批内对同一份 `positions` 只计算一次 `cu_seqlens` 和 `lengths`，各 ratio 独立派生压缩边界、余数和后端 metadata，退出本次构建时清理缓存。 按此方案验证，CP=1 的 64K 建表降至 0.329 ms，完整位置回传从 3 次降至 0 次。请补同总长、不同文档切分的连续两批回归，检查各 ratio 边界与基线一致且不跨批复用，并复测 CP=1 的 4K / 64K 耗时。",
+                "createdAt": "2026-12-12T10:56:15+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/models/deepseek_v4/context_parallel.py:270",
+                "body": "[P2] 请在这里和 L299 的 `idx_k_flat` 一起跳过恒等重排。单文档 `doc_chunk` 下各 rank 已持有连续的全局区间，gather 后顺序正确，`index_select` 仍会复制整行。A5 单卡按 1M、CP=128、ratio=1 生成 metadata 并模拟 BF16 gather 输出，主键和索引键的单次重排分别额外分配 1 GiB 和 256 MiB，直接复用原张量后两处新增分配均为 0。 请把“可本地池化”和“gather 后需要重排”分开判断。在 CPU 建表时识别恒等置换，保留本地池化和单次 gather，恒等时直接返回 gather 结果。不要只把 `cmp_gather_to_flat` 设成 `None`，否则 L249 会回退到 all-to-all，L289 也会切换位置来源。避免在 NPU 前向用 `torch.equal` 引入同步。 请覆盖单文档 `doc_chunk` 复用存储、多文档和单文档 `doc_zigzag` 仍正确重排、未对齐输入正常回退。若编译路径也启用该优化，请确认单文档与多文档交替时不会新增重编译。",
+                "createdAt": "2026-12-12T10:56:24+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1547,
+            "title": "[fix] DeepSeek-V4.1 Engram: bound Host sparse grad accumulation and chunk SparseAdam updates",
+            "author": "YueGuoDora",
+            "mergedAt": "2026-12-12T10:25:30+08:00",
+            "lines": 703,
+            "reviews": 8,
+            "score": 3.0,
+            "reviewer": "xuyujun",
+            "level": "达标",
+            "summary": "【MR评价】评价分数:3, 评价意见：根因定位准确，Host Engram 互斥分块稀疏梯度累积与 32k 行分块 `SparseAdam` 方案在保持 `SparseAdam` 类型、hooks 与 DCP 状态布局不变前提下显著降低 Host 内存峰值并提升 64k/CP8 吞吐；当前存在混入无关提交 `b25e178a`（`stat/needs-squash`）、`optimizer.py` `ruff format` 缺空行及部分重写路径单测缺口，需 rebase 去重、补齐单测并通过 CI 后合入。 编码规范遵守度：核心代码符合架构边界且无 ruff lint 告警，但 PR 混入已合入的 `checkpoint.py` 提交（2 commits 未 squash）、`optimizer.py` 顶层函数间缺少 1 个空行会导致 `ruff format` 失败，且标题偏分支名风格、CI 尚未运行； 代码设计：互斥有序块累积 + `profile_hook_step` 绑定分块 `SparseAdam` 与既有容器多继承体系兼容性好、解耦清晰；建议优化 `_accumulate_cpu_rows` 高累积下的 `u_vals[miss]` 重复拷贝、补齐 `consume_pending_grad_blocks` 能力探测并用 `pop()` 去除 `type: ignore`； DT质量：新增 CPU 单测扎实覆盖多微批累积、裁剪、分块更新对齐、零命中步与 hooks/`LRScheduler`，且附 12M 行基准与 8 卡 A5 实测；但重写的 `reduce_sparse_gradient_across_replicas` 与 `p.grad` 回退分支尚缺 UT 覆盖，新单测存在全局 `torch.manual_seed` 隔离瑕疵，建议补齐并补充 8 卡端到端 loss/grad_norm 对齐指标;",
+            "nonstandardReviewer": "",
+            "nonstandardReason": "",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1547",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/torchtitan/components/checkpoint.py:43",
+                "body": "[P1] PR 混入了已合入的无关提交 `b25e178a`（`stat/needs-squash`），且尚未运行 CI 当前 PR 包含 2 个提交，其中 `b25e178adadf`（修改本文件 `verify_hash_manifest` 注释）已通过 `!1452` （`5d79d1c3`）合入 `0.3.0` 分支，属于无关改动并触发了 `stat/needs-squash` 标签。请基于最新 `0.3.0`（`9303dc54`）rebase，剔除该无关提交与 `checkpoint.py` 改动并 squash 为单 commit，推送后评论 `/compile` 通过完整 CI。",
+                "createdAt": "2026-12-11T12:07:39+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/torchtitan/components/optimizer/optimizer.py:414",
+                "body": "[P2] `HostSparseOptimizersContainer.step()` 缺少 `consume_pending_grad_blocks` 能力探测，与同类回退协议不一致 前文 `_table_has_pending_grad` 与 `_sparse_grad_squared_norm` 均通过 `getattr(..., None)` 对仅实现旧 `pending_sparse_grad()` 协议的自定义/stub 表做了兼容回退；但此处 `table_by_param` 无条件收入所有 `uses_host_offload=True` 的表并计入 `chunked_params`，随后 `_chunked_sparse_adam_step` 直接调用 `table.consume_pending_grad_blocks()`，若遇到未实现分块接口的表会直接抛 `AttributeError`。建议仅将 `hasattr(table, \"consume_pending_grad_blocks\")` 的表纳入 `table_by_param`，其余表自然走现有的 `table.weight not in chunked_params` 兼容分支。",
+                "createdAt": "2026-12-11T12:07:41+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/models/deepseek_v4_1/engram/host.py:352",
+                "body": "[P2] `_accumulate_cpu_rows` 在高梯度累积下每次命中都会整块重拷贝未命中 `u_vals` 此处每命中一个历史块就执行 `u_vals = u_vals[miss]`。在 `grad_accum=32` 的长序列场景下，高频 n-gram 会导致后期微批几乎与全部历史块都有交集，单微批可能连续拷贝剩余未命中行多达 `grad_accum - 1` 次（每次百 MiB 级临时张量），增加 CPU 拷贝耗时与 `mimalloc` 分配抖动。 建议维护一个轻量布尔掩码 `alive = torch.ones(u_ids.numel(), dtype=torch.bool)`（或剩余索引），循环内只对当前命中子集执行 `b_vals.index_add_`，循环结束后仅切片拷贝一次 `u_ids[alive]` / `u_vals[alive]` 再追加。",
+                "createdAt": "2026-12-11T12:07:42+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/torchtitan/components/optimizer/optimizer.py:137",
+                "body": "[P3] 建议用 `pop()` 逐项释放块，消除 `# type: ignore[call-overload]` 此处 `blocks[bi] = None` 以及 `torchtitan_npu/models/deepseek_v4_1/engram/host.py:268-269` 的 `gathered_ids[replica] = None` / `gathered_values[replica] = None` 均向非 Optional 的 `list` 写入 `None` 并依赖 `# type: ignore[call-overload]`。改为 `blocks.reverse(); while blocks: b_ids, b_vals = blocks.pop()`（以及 `host.py` 中 `gathered_ids.pop(0)` / `gathered_values.pop(0)`）可保持相同的逐项顺序释放语义，同时彻底去除类型压制。",
+                "createdAt": "2026-12-11T12:07:43+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/models/deepseek_v4_1/engram/host.py:383",
+                "body": "[P3] `pending_sparse_grad_stats()` 在全仓无调用点与单测 新增的 `pending_sparse_grad_stats()` 在生产代码与测试中均无任何调用；若仅为本地基准调试辅助建议移除，若计划作为稳定观测接口保留，建议补充对应单测。",
+                "createdAt": "2026-12-11T12:07:45+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/extensions/torchtitan/components/optimizer/optimizer.py:94",
+                "body": "[P3] 建议优化 PR 标题、核对 Checklist 并补充 8 卡端到端 `loss` / `grad_norm` 对齐指标 1. 当前 PR 标题 `[fix] cp8-swap-engram-host-mem` 偏分支名风格，建议改为清晰的 commit 标题（例如 `[fix] DeepSeek-V4.1 Engram: bound Host sparse grad accumulation and chunk SparseAdam updates`）； 2. 本 PR 未涉及文档变更，Checklist 中「我已经更新了相应的文档」建议取消勾选以保持准确； 3. 精度验证已给出 5 步 CPU 对齐表，建议在 8 卡 A5 端到端实测表中顺带补一列修复前后的 `loss` / `grad_norm` 对比，使端到端无损证据更完整。",
+                "createdAt": "2026-12-11T12:07:46+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/extensions/torchtitan/components/optimizer/optimizer.py:220",
+                "body": "实际位置是 `torchtitan_npu/extensions/torchtitan/components/optimizer/optimizer.py:220-221`。 一般(S2): 【CI lint】新增函数 `_install_chunked_sparse_adam_step` 与后面的 `@torch.no_grad()` 之间少了一个空行。用仓库 pinned 的 ruff 0.14.14 按 `pyproject.toml` 对比：base 是「already formatted」，当前 head 被判为「Would reformat」。`.pre-commit-config.yaml` 的 `ruff-format` 钩子会对本文件执行格式化并因此失败（仓库规则要求完整 pre-commit 通过）。实际位置是 `optimizer.py:221`（空行处），在该处补一个空行即可。 问题编号：R1547-001 <!-- pilot-issue:944:1 --> <!-- pilot-review:1c14ca8bc5b14b57a739994a4b931a5f:3dbd47ab195b8be6cf66be9b --> 审查版本：`bb15bbf5020e897cfd71963f3e36d5c9ca5b98dc`",
+                "createdAt": "2026-12-11T12:34:47+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/extensions/torchtitan/components/optimizer/optimizer.py:177",
+                "body": "一般(S2): 【CI lint】这里直接访问了私有子模块 `torch.optim._functional.sparse_adam`，但没有显式 import。用仓库 pinned 的 pyrefly 0.45.1 + `pyproject.toml` 对比 base/head：base 没有该诊断，head 新增一条 `implicit-import` ERROR（配置里只有 `patches/**` 关闭了该诊断，本文件没有）。pre-commit 的 `pyrefly` 钩子对整个仓库执行，会因此报错。建议显式 `from torch.optim import _functional` 后再调用；另外该分支只在稀疏梯度 indices 维数不为 1 时才会走到，Host Engram 的 `1×nnz` 索引不会进入这里。 问题编号：R1547-002 <!-- pilot-issue:944:2 --> <!-- pilot-review:1c14ca8bc5b14b57a739994a4b931a5f:6ffb317f75320e8ad71555a1 --> 审查版本：`bb15bbf5020e897cfd71963f3e36d5c9ca5b98dc`",
+                "createdAt": "2026-12-11T12:34:49+08:00"
+              },
+              {
+                "type": "MR评价",
+                "author": "xuyujun",
+                "path": "",
+                "body": "【MR评价】评价分数:3, 评价意见：根因定位准确，Host Engram 互斥分块稀疏梯度累积与 32k 行分块 `SparseAdam` 方案在保持 `SparseAdam` 类型、hooks 与 DCP 状态布局不变前提下显著降低 Host 内存峰值并提升 64k/CP8 吞吐；当前存在混入无关提交 `b25e178a`（`stat/needs-squash`）、`optimizer.py` `ruff format` 缺空行及部分重写路径单测缺口，需 rebase 去重、补齐单测并通过 CI 后合入。 编码规范遵守度：核心代码符合架构边界且无 ruff lint 告警，但 PR 混入已合入的 `checkpoint.py` 提交（2 commits 未 squash）、`optimizer.py` 顶层函数间缺少 1 个空行会导致 `ruff format` 失败，且标题偏分支名风格、CI 尚未运行； 代码设计：互斥有序块累积 + `profile_hook_step` 绑定分块 `SparseAdam` 与既有容器多继承体系兼容性好、解耦清晰；建议优化 `_accumulate_cpu_rows` 高累积下的 `u_vals[miss]` 重复拷贝、补齐 `consume_pending_grad_blocks` 能力探测并用 `pop()` 去除 `type: ignore`； DT质量：新增 CPU 单测扎实覆盖多微批累积、裁剪、分块更新对齐、零命中步与 hooks/`LRScheduler`，且附 12M 行基准与 8 卡 A5 实测；但重写的 `reduce_sparse_gradient_across_replicas` 与 `p.grad` 回退分支尚缺 UT 覆盖，新单测存在全局 `torch.manual_seed` 隔离瑕疵，建议补齐并补充 8 卡端到端 loss/grad_norm 对齐指标;",
+                "createdAt": "2026-12-11T12:07:48+08:00"
+              }
+            ]
+          },
           {
             "id": 1526,
             "title": "[perf] isolate CP communication process group from DP/FSDP",
@@ -245322,12 +246627,12 @@
             "rated_prs": 48,
             "poor_prs": 0,
             "excellent_prs": 7,
-            "review_comments": 1107,
-            "scored_prs": 162,
+            "review_comments": 1134,
+            "scored_prs": 163,
             "scored_poor": 17,
             "scored_excellent": 20,
             "nonstandard_prs": 98,
-            "review_prs": 337
+            "review_prs": 340
           },
           {
             "name": "lrwei0709",
@@ -245367,12 +246672,12 @@
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 368,
+            "review_comments": 370,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
             "nonstandard_prs": 0,
-            "review_prs": 176
+            "review_prs": 177
           },
           {
             "name": "panchao-gitcode",
@@ -245401,14 +246706,14 @@
             "scored_prs": 40,
             "scored_poor": 1,
             "scored_excellent": 7,
-            "nonstandard_prs": 49,
+            "nonstandard_prs": 51,
             "review_prs": 54
           },
           {
             "name": "hitwdy",
-            "submit_prs": 90,
-            "submit_lines": 93384,
-            "received_reviews": 340,
+            "submit_prs": 92,
+            "submit_lines": 95372,
+            "received_reviews": 361,
             "rated_prs": 54,
             "poor_prs": 0,
             "excellent_prs": 11,
@@ -245600,6 +246905,21 @@
             "review_prs": 1
           },
           {
+            "name": "YueGuoDora",
+            "submit_prs": 16,
+            "submit_lines": 10678,
+            "received_reviews": 98,
+            "rated_prs": 10,
+            "poor_prs": 1,
+            "excellent_prs": 3,
+            "review_comments": 7,
+            "scored_prs": 0,
+            "scored_poor": 0,
+            "scored_excellent": 0,
+            "nonstandard_prs": 0,
+            "review_prs": 2
+          },
+          {
             "name": "zhangwei1177",
             "submit_prs": 21,
             "submit_lines": 9283,
@@ -245608,21 +246928,6 @@
             "poor_prs": 4,
             "excellent_prs": 1,
             "review_comments": 2,
-            "scored_prs": 0,
-            "scored_poor": 0,
-            "scored_excellent": 0,
-            "nonstandard_prs": 0,
-            "review_prs": 2
-          },
-          {
-            "name": "YueGuoDora",
-            "submit_prs": 15,
-            "submit_lines": 9975,
-            "received_reviews": 90,
-            "rated_prs": 9,
-            "poor_prs": 1,
-            "excellent_prs": 3,
-            "review_comments": 7,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
@@ -247011,14 +248316,14 @@
           }
         ],
         "lastSync": {
-          "id": 186,
+          "id": 187,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-12T00:00:05.802159+08:00",
-          "finished_at": "2026-12-12T00:01:00.247988+08:00",
-          "window_start": "2026-12-11T00:00:00+08:00",
-          "window_end": "2026-12-12T00:00:00+08:00",
+          "started_at": "2026-12-13T00:00:05.859800+08:00",
+          "finished_at": "2026-12-13T00:00:35.380656+08:00",
+          "window_start": "2026-12-12T00:00:00+08:00",
+          "window_end": "2026-12-13T00:00:00+08:00",
           "status": "success",
-          "pr_count": 9,
+          "pr_count": 3,
           "error": null
         }
       }
