@@ -159,15 +159,154 @@
           ]
         },
         "metrics": {
-          "mergedPrs": 12,
-          "lines": 6669,
-          "reviewComments": 102,
+          "mergedPrs": 14,
+          "lines": 7831,
+          "reviewComments": 117,
           "ratedPrs": 5,
           "averageScore": 2.8,
           "poorPrs": 2,
           "excellentPrs": 1
         },
         "prs": [
+          {
+            "id": 1415,
+            "title": "[feat][agent] (8/10) add training graph optimization skill",
+            "author": "hitwdy",
+            "mergedAt": "2026-12-16T18:12:57+08:00",
+            "lines": 941,
+            "reviews": 12,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "xuyujun",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1415",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/references/compiler-diagnosis.md:27",
+                "body": "一般(S2): 【文档同步】这一行把 `npugraph_ex` 和 aclgraph 合并成“只支持推理、不支持反向 capture”，但本仓 GraphTrainer 的 ACLGraph 已在前反向 joint FX 图上做分段捕获：`docs/feature_guides/dsv4_aclgraph_implementation.md:3` 描述前反向联合图，`:125` 有 A3 8 卡 100 步验证，`tests/integration_tests/deepseek_v4.py:174` 的 `dsv4_aclgraph_ep4_fsdp4` 也启用 `mutation-functionalization+aclgraph`，运行时用 `torch_npu.npu.NPUGraph()`。按这行读，agent 会把 ACLGraph 当成推理专用而跳过这条已支持的训练路径；`SKILL.md:33` 也只把限制归给 `npugraph_ex`，两处对不上。建议拆成两行：`npugraph_ex` 保留官方推理限制，aclgraph 单列并写明本仓支持前反向、链接 `docs/feature_guides/dsv4_aclgraph_implementation.md`。 问题编号：R1415-001 <!-- pilot-issue:814:1 --> <!-- pilot-review:83d64e68f4f54d2980b32145ef447832:aaf399671cfd2b2c1aaa38b3 --> 审查版本：`d215ce57f88a99e36516502e0dc12fda745d4365`",
+                "createdAt": "2026-11-28T18:07:25+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/scripts/compile_evidence.py:108",
+                "body": "[P1] `compile_evidence.py` 忽略 `checkpoint_step`，续训场景下 warmup / 稳态 / 重编译统计全面错位 `.agents/plugins/model-training-tuner/scripts/tuner/training_entry.py:269, 357-358` 定义测量窗口起点为 `first_measured = spec[\"workload\"][\"checkpoint_step\"] + spec[\"measurement\"][\"warmup_steps\"] + 1`，训练步号从 `checkpoint_step + 1` 起步。当前本脚本仅读取 `warmup_steps` 而忽略 `checkpoint_step`，在 `checkpoint_step > 0`（tuner 正式对照的常见模式，如从 `step-100` 续训、`warmup_steps=5`）时会触发四处偏差： 1. `timing()` 中 `step > warmup_steps` 会把所有冷编译预热步（如 step 101）混入 `measured`，污染 `steady_median_seconds`； 2. `rank_summary()` 中 `recompiles_after_warmup`（`event[\"step\"] > warmup_steps`）会把首步正常编译误判为「预热后重编译」； 3. `warm` 条件 `0 < step <= warmup_steps` 永远为空，导致 `warmup_overhead_seconds` 恒为 `None`； 4. `first_measured_step` 输出 `warmup_steps + 1`，与 `training_entry.py` 判定的 `compile_stable` 测量窗口不一致。 **建议**：同时从 `contract.json`（`spec.workload.checkpoint_step`）或 `metrics[\"workload\"][\"checkpoint_step\"]` 解析 `checkpoint_step`（默认 `0`），令 `warmup_end = checkpoint_step + warmup_steps`、`first_measured_step = warmup_end + 1`，相应将 `warm` 改为 `checkpoint_step < step <= warmup_end`，`measured` 与 `recompiles_after_warmup` 改为 `step > warmup_end`。",
+                "createdAt": "2026-12-14T22:36:29+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/references/compiler-diagnosis.md:114",
+                "body": "[P2] `torchtitan_npu/models/common/metadata_extension.py` 在 `0.3.0` 分支不存在 本行引用的 `torchtitan_npu/models/common/metadata_extension.py` 在目标分支 `0.3.0` 中不存在。当前 `0.3.0` 仓内 `register_dataclass` 的实际实现位于 `torchtitan_npu/models/deepseek_v4/metadata.py` 与 `torchtitan_npu/models/deepseek_v4/aclgraph_metadata.py`。 **建议**：更正为 `0.3.0` 实际存在的文件路径，避免 Agent 按指引查空路径。",
+                "createdAt": "2026-12-14T22:36:30+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/scripts/compile_evidence.py:178",
+                "body": "[P2] 与文档口径不一致：文档要求以 `runtime_config-rank*.json` 为准，而脚本仅读 `effective_config-rank*.json` `tuner/training_entry.py:238-239` 同时写入解析期配置 `effective_config-rank{rank}.json` 与 Trainer 构建及 override 生效后的 `runtime_config-rank{rank}.json`。`SKILL.md:58` 与 `references/compiler-diagnosis.md:37` 均明确要求「以运行后的 `runtime_config-rank*.json` 中解析后的 `compile.*` 为准」，但此处仅读取 `effective_config-rank{rank}.json`。当构建期逻辑（如 CP 场景自动跳过编译）改写 `compile.*` 时，汇总结果将无法反映实际生效配置。 **建议**：补充读取 `runtime_config-rank{rank}.json` 中的 `compile.*`（并列输出或优先采用 runtime 配置并与 parsed 对照），使脚本与文档口径一致。",
+                "createdAt": "2026-12-14T22:36:32+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/references/compiler-diagnosis.md:143",
+                "body": "[P1] 历史意见未闭环：仍将 `npugraph_ex` 与 `aclgraph` 合并标为「推理场景、不支持反向」，且 L160 漏链 ACLGraph 指南 本仓 `docs/feature_guides/dsv4_aclgraph_implementation.md` 已实现并验证 GraphTrainer 前反向 joint FX 图上的 `mutation-functionalization+aclgraph` 分段捕获（`PP=1`、`CP=1`、无 MTP/Auto Overlap）。当前本行仍将 `npugraph_ex` 与 `aclgraph` 合并为一行并写「要求完整训练捕获的候选先判为当前版本不适用」，既会误导 Agent 跳过本仓已支持的训练路径，也与 PR 描述第 2、3 点自相矛盾。 **建议**：将本行拆为两行——`npugraph_ex` 保留官方推理限制；`GraphTrainer ACLGraph` 单列说明本仓前反向分段捕获能力与限制，并在 L160 的目标仓文档清单补上 `docs/feature_guides/dsv4_aclgraph_implementation.md` 链接。",
+                "createdAt": "2026-12-14T22:57:55+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/scripts/compile_evidence.py:213",
+                "body": "[P2] rank 证据缺失或损坏时仍报告 `all_compile_stable=true` 与 `settings_identical_across_ranks=true` 脚本在 L169-213 仅扫描实际存在的 `metrics-rank*.json`，未校验 `world_size` 及 `0..world_size-1` 的完整性（对比主流程 `tuner/session.py:214-215` 与 `tuner/progress.py:32-36`）： 1. 当 `world_size=2` 但缺少 `metrics-rank1.json` 时，仅读取 rank 0 仍输出 `all_compile_stable=true`、`settings_identical_across_ranks=true`、`ranks_with_errors=[]`； 2. 当 `metrics-rank1.json` 损坏时，L179-181 跳过写入 `compile_stable` 与 `settings`，随后 L196 的 `if \"compile_stable\" in rank` 直接滤除损坏 rank，上述两项布尔汇总仍误报 `true`。 **建议**：参照 `tuner/session.py:214-215` 核对预期 `world_size` 与缺失 rank（以及损坏 rank），存在缺失或错误 rank 时显式报告 `missing_ranks` / `all_ranks_observed=false`，并将 `all_compile_stable` 与 `settings_identical_across_ranks` 置为 `false` 或 `None`。",
+                "createdAt": "2026-12-14T22:57:56+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/references/compiler-diagnosis.md:48",
+                "body": "[P2] `run_train_multinodes.sh` 已默认导出 `TORCHINDUCTOR_NPU_BACKEND=ascendc`，此处描述与源码不符 本行写「`run_train.sh` 默认设置，`run_train_multinodes.sh` 不设置，多机任务在每个节点显式导出」；但 `0.3.0` 源码 `scripts/run_train_multinodes.sh:33` 实际已默认设置 `export TORCHINDUCTOR_NPU_BACKEND=\"${TORCHINDUCTOR_NPU_BACKEND:-ascendc}\"`（与 `scripts/run_train.sh:26` 一致）。 **建议**：修正为「`run_train.sh` 与 `run_train_multinodes.sh` 均默认设置；直接通过自定义入口/裸 `torchrun` 启动时须在 `import torch` 前显式导出」。",
+                "createdAt": "2026-12-14T22:57:58+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/scripts/compile_evidence.py:57",
+                "body": "[P2] `unique_graphs` 增长不等同于重编译，首次捕获与新路径首次触发也会增长 `training_entry.py:274, 310` 记录的是 Dynamo `counters[\"stats\"][\"unique_graphs\"]`。此处 `recompiles()` 直接把相邻采样点 `graphs > previous` 的增量命名为 `recompiles`：首步冷捕获（如 `(0, 0) → (1, N)`）及后续首次走到新分支/周期性路径都会使 `unique_graphs` 增长，并不等同于已有帧的 guard 失效重编译（`dynamic-validation.md:20` 的「计数增加的 step 就是发生重编译的位置」同理不够准确）。 **建议**：将字段或说明区分为 `graph_additions` /「新增图捕获事件」（并排除首步初始捕获或标注首次捕获），真实重编译需结合日志 `Recompiling function` 或 `counters[\"recompiles\"]` 确认。",
+                "createdAt": "2026-12-14T22:57:59+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/SKILL.md:31",
+                "body": "[P2] 指向尚未合入兄弟技能的 6 处相对链接建议补充过渡期降级说明 当前 `SKILL.md:31, 32, 44, 93, 113` 与 `references/compiler-diagnosis.md:129` 引用的 `train-debugging`（`runtime-debugging.md` / `precision-debugging.md`）与 `train-parallel-tuning/SKILL.md` 在当前 `0.3.0` 分支均尚未合入。 **建议**：仿照 PR `#1413`（`train-memory-recompute-tuning`）的做法，在对应引用旁补充简短的过渡期降级说明（目标文件尚未合入时，保留现有日志/逐张量排查步骤并标注依赖缺失，不自行臆测排障或并行调整流程）。",
+                "createdAt": "2026-12-14T22:58:00+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/scripts/compile_evidence.py:382",
+                "body": "[P3] 建议在 `tests/unit_tests/tooling/` 为 `compile_evidence.py` 补充最小回归单测 仓内 `tests/unit_tests/tooling/` 已有同类技能离线脚本单测（如 `test_memory_snapshot_analysis.py`、`test_training_log_visualization.py`）。本脚本包含 `checkpoint_step` + `warmup_steps` 窗口核算、全 rank 完整性、配置一致性与日志截断扫描逻辑，建议补充离线单测防回归。",
+                "createdAt": "2026-12-14T22:58:02+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "zhaowei1936",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/scripts/compile_evidence.py:74",
+                "body": "`.../train-graph-optimization/scripts/compile_evidence.py:74`、`:101`、`:208` — 以 `step > warmup_steps` 划定测量窗口，漏掉了 tuner 契约里的 `workload.checkpoint_step` - 证据：脚本三处都只拿 `warmup_steps` 当起点 ```python measured = [seconds for step, seconds in rows if step > warmup_steps] # :74 \"recompiles_after_warmup\": sum(event[\"step\"] > warmup_steps for event in events) # :101 \"first_measured_step\": warmup_steps + 1 # :208 ``` 而同一插件的 wrapper 与证据层用的是 `checkpoint_step + warmup_steps + 1`： ```python first_measured = spec[\"workload\"][\"checkpoint_step\"] + spec[\"measurement\"][\"warmup_steps\"] + 1 # tuner/training_entry.py:357 def compile_window_stable(counts, first_measured): # tuner/training_entry.py:111 window = [count for step, count in counts if step >= first_measured - 1] start = spec[\"workload\"][\"checkpoint_step\"] + spec[\"measurement\"][\"warmup_steps\"] + 1 # tuner/evidence.py:103 ``` - 影响：`checkpoint_step > 0` 的续训运行（本技能第 4 步明确要求覆盖 checkpoint resume，tuner 也支持并要求 `initial_load_path`）会得到 4 个错误数字：窗口起点少算 `checkpoint_step` 步 → resume 预热段的重编译被算进 `recompiles_after_warmup`（会误判「测量窗口内仍有重编译」，按 `SKILL.md:107` 直接判该运行不能作为稳态证据）、`steady_median_seconds` 混入预热步、`first_measured_step` 报错、`warmup_overhead_seconds` 因 `len(warm) == warmup_steps` 永远不成立而恒为 `null`（静默丢诊断）。 - 实测复现（构造 fixture：`warmup_steps=2`、`checkpoint_step=5`、steps 6–15、`compile_counts=[[5,0],[6,3],[7,3],[8,3],[9,5],…]`）： ```text \"first_measured_step\": 3, # 应为 8（5+2+1） \"recompiles_after_warmup\": 2, # 应为 1（step 6 属于 resume 预热） \"warmup_overhead_seconds\": null, # 续训时恒为 null \"steady_median_seconds\": 20.5 # 含 step 6–7 的预热样本 ``` - 建议：把窗口起点算成一个值并全程传参，`checkpoint_step` 在 `contract.json` 的 `spec.workload` 与 `metrics-rank*.json` 的 `workload` 里都有： ```python def resolve_first_measured(run_dir: Path) -> tuple[int, str]: errors: list[str] = [] contract = read_json(run_dir / \"contract.json\", errors) spec = contract.get(\"spec\") if contract else None spec = spec if isinstance(spec, dict) else {} measurement = spec.get(\"measurement\") if isinstance(spec.get(\"measurement\"), dict) else {} workload = spec.get(\"workload\") if isinstance(spec.get(\"workload\"), dict) else {} warmup, checkpoint = measurement.get(\"warmup_steps\"), workload.get(\"checkpoint_step\", 0) if isinstance(warmup, int) and warmup >= 0: base = checkpoint if isinstance(checkpoint, int) and checkpoint > 0 else 0 return base + warmup + 1, \"contract.json:spec.workload.checkpoint_step + spec.measurement.warmup_steps\" return 11, \"default (contract.json has no warmup_steps)\" ``` 随后把 `timing()` / `rank_summary()` 的 `step > warmup_steps` 改成 `step >= first_measured`，`warm` 改成 `first_measured - warmup <= step < first_measured`，并把 `first_measured_step` 直接输出该值（`checkpoint_step=0` 时与现行为完全等价）。",
+                "createdAt": "2026-12-15T09:38:11+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "zhaowei1936",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/scripts/compile_evidence.py:24",
+                "body": "`compile_evidence.py:24` — `backend_failed` 只匹配 `BackendCompilerFailed`，漏掉 Inductor 侧同一层的其他签名 - 证据：`\"backend_failed\": re.compile(r\"BackendCompilerFailed\", re.IGNORECASE)`；而 `SKILL.md:80` 要求把「backend/lowering 失败」定位到 `BackendCompilerFailed`/unsupported op/fake-meta 不完整。Inductor 常见失败是 `InductorError`、`LoweringException`、`CompileError`，命中不了。 - 建议：`re.compile(r\"BackendCompilerFailed|InductorError|LoweringException|CompileError\")`，或拆成独立 key 分别计数（对 agent 归因更有用）。作者已在 PR 描述自述此项，合并前改一行成本极低。",
+                "createdAt": "2026-12-15T09:40:49+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1560,
+            "title": "[feat] 在每次 DistMuon 更新后释放设备缓冲，降低训练显存峰值",
+            "author": "NoGood",
+            "mergedAt": "2026-12-16T15:40:50+08:00",
+            "lines": 221,
+            "reviews": 3,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "xuyujun",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1560",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/patches/torchtitan/distributed/flex_shard/_optimizer_reshard_runtime.py:50",
+                "body": "[P2] `reserve_buffers()` 直接调用 `original_reserve` 导致初始缓冲仍在 `transfer_stream` 上分配，与上游 `#5677` 核心设计偏离，会造成 `reserved` 显存滞留和初始化瞬时峰值 1. **跨流缓存池滞留**：TorchTitan 0.4.0 原生 `original_reserve` 会进入 `with device_handle.stream(context.transfer_stream):` 分配 2 个 pipeline slot 的 `storage_exchange`、`compute_exchange`、`storage_scratch`。在 `original_reserve` 返回后调用 `_resize_scratch(self, allocate=False)` 释放时，这些块归还到的是 `transfer_stream` 私有空闲池；而后续 `run()` 是在 `caller` 流上执行 `resize_(size)`，无法复用 `transfer_stream` 池里的空闲块，会导致这部分显存长期滞留在 `reserved` 池中（上游 `pytorch/torchtitan#5677` 明确说明 *\"Dropping scratch allocated on the transfer stream does not let the caller stream reuse its cached blocks\"* 并移除了 `transfer_stream` 下的预分配）。当前 PR 仅汇报了 `allocated` 峰值，建议一并核对 `reserved` 峰值。 2. **初始化/重规划瞬时峰值**：`original_reserve` 期间所有 slot 缓冲同时存在，直到末尾才统一 `resize_(0)`；上游 `#5677` 是在 `_reserve_tensor` 中逐张量准备容量并立即 `resize_(0)`。 **建议**：在保留 `_BufferSlot.reserve` 现有签名以兼容 `LocalPrefetchRuntime`（`cpu_offload_muon.py`）的前提下，对 `type(self) is _BucketedRedistributionRuntime` 路径改为在 `caller` 流上逐张量准备容量并立即 `resize_(0)`，避免切入 `transfer_stream` 分配，并补充 `reserved` 峰值对比数据。",
+                "createdAt": "2026-12-15T19:52:57+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/patches/torchtitan/distributed/flex_shard/_optimizer_reshard_runtime.py:4",
+                "body": "[P3] 临时补丁头注释格式对齐与 `run()` 返回值透传 1. 同级 `torchtitan_npu/patches/torchtitan/README.md` 约定补丁文件首行使用 `# Pending upstream PR: https://github.com/pytorch/torchtitan/pull/NNNN` 以配合盘点 `grep` 命令，当前文件使用 `# Upstream-PR:` 会被该校验漏检，建议按 `README.md` 规范统一（或同步调整 `README.md` 校验规则）。 2. 下方 L60 的 `run()` 包装建议保存 `result = original_run(self, *args, **kwargs)` 并在 `_resize_scratch(self, allocate=False)` 后 `return result`，以透传原方法返回值。",
+                "createdAt": "2026-12-15T19:52:58+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "zzyyjj012",
+                "path": "torchtitan_npu/patches/torchtitan/distributed/flex_shard/_optimizer_reshard_runtime.py",
+                "body": "再确认一下是否完整复现上游的功能",
+                "createdAt": "2026-12-15T20:07:16+08:00"
+              }
+            ]
+          },
           {
             "id": 1494,
             "title": "[docs] 更新首页训练配方、架构导航与性能基准",
@@ -1129,12 +1268,12 @@
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 48,
+            "review_comments": 59,
             "scored_prs": 5,
             "scored_poor": 2,
             "scored_excellent": 1,
-            "nonstandard_prs": 1,
-            "review_prs": 9
+            "nonstandard_prs": 3,
+            "review_prs": 11
           },
           {
             "name": "Messi8",
@@ -1144,12 +1283,12 @@
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 34,
+            "review_comments": 35,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
             "nonstandard_prs": 0,
-            "review_prs": 9
+            "review_prs": 10
           },
           {
             "name": "zhaowei1936",
@@ -1159,12 +1298,12 @@
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 9,
+            "review_comments": 11,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
             "nonstandard_prs": 3,
-            "review_prs": 3
+            "review_prs": 4
           },
           {
             "name": "mystri",
@@ -1175,6 +1314,21 @@
             "poor_prs": 0,
             "excellent_prs": 0,
             "review_comments": 5,
+            "scored_prs": 0,
+            "scored_poor": 0,
+            "scored_excellent": 0,
+            "nonstandard_prs": 0,
+            "review_prs": 1
+          },
+          {
+            "name": "hitwdy",
+            "submit_prs": 3,
+            "submit_lines": 2029,
+            "received_reviews": 32,
+            "rated_prs": 1,
+            "poor_prs": 0,
+            "excellent_prs": 0,
+            "review_comments": 1,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
@@ -1197,19 +1351,19 @@
             "review_prs": 1
           },
           {
-            "name": "hitwdy",
-            "submit_prs": 2,
-            "submit_lines": 1088,
-            "received_reviews": 20,
-            "rated_prs": 1,
+            "name": "zzyyjj012",
+            "submit_prs": 0,
+            "submit_lines": 0,
+            "received_reviews": 0,
+            "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 1,
+            "review_comments": 3,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
-            "nonstandard_prs": 0,
-            "review_prs": 1
+            "nonstandard_prs": 1,
+            "review_prs": 3
           },
           {
             "name": "YueGuoDora",
@@ -1227,27 +1381,12 @@
             "review_prs": 1
           },
           {
-            "name": "zzyyjj012",
-            "submit_prs": 0,
-            "submit_lines": 0,
-            "received_reviews": 0,
+            "name": "NoGood",
+            "submit_prs": 2,
+            "submit_lines": 757,
+            "received_reviews": 10,
             "rated_prs": 0,
             "poor_prs": 0,
-            "excellent_prs": 0,
-            "review_comments": 2,
-            "scored_prs": 0,
-            "scored_poor": 0,
-            "scored_excellent": 0,
-            "nonstandard_prs": 1,
-            "review_prs": 2
-          },
-          {
-            "name": "jizewei",
-            "submit_prs": 1,
-            "submit_lines": 1003,
-            "received_reviews": 17,
-            "rated_prs": 1,
-            "poor_prs": 1,
             "excellent_prs": 0,
             "review_comments": 0,
             "scored_prs": 0,
@@ -1257,12 +1396,12 @@
             "review_prs": 0
           },
           {
-            "name": "NoGood",
+            "name": "jizewei",
             "submit_prs": 1,
-            "submit_lines": 536,
-            "received_reviews": 7,
-            "rated_prs": 0,
-            "poor_prs": 0,
+            "submit_lines": 1003,
+            "received_reviews": 17,
+            "rated_prs": 1,
+            "poor_prs": 1,
             "excellent_prs": 0,
             "review_comments": 0,
             "scored_prs": 0,
@@ -1348,14 +1487,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -4691,14 +4830,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -7078,14 +7217,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -10472,14 +10611,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -12914,14 +13053,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -14401,14 +14540,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -16408,14 +16547,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -18070,14 +18209,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -20390,14 +20529,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -21228,14 +21367,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -22373,14 +22512,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -25044,14 +25183,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -27860,14 +27999,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -30357,14 +30496,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -31654,14 +31793,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -33567,14 +33706,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -35567,14 +35706,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -37356,14 +37495,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -38769,14 +38908,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -39359,14 +39498,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -40286,14 +40425,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -41304,14 +41443,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -42163,14 +42302,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -43169,14 +43308,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -44502,14 +44641,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -45123,14 +45262,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -46444,14 +46583,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -47972,14 +48111,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -49946,14 +50085,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -51272,14 +51411,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -51998,14 +52137,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -52851,14 +52990,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -53702,14 +53841,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -53996,14 +54135,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -54875,14 +55014,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -55436,14 +55575,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -56586,14 +56725,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -57179,14 +57318,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -57527,14 +57666,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -58466,14 +58605,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -58921,14 +59060,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -59745,14 +59884,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -60004,14 +60143,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -60283,14 +60422,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -61014,14 +61153,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       }
@@ -61108,15 +61247,154 @@
           ]
         },
         "metrics": {
-          "mergedPrs": 82,
-          "lines": 200343,
-          "reviewComments": 499,
+          "mergedPrs": 84,
+          "lines": 201505,
+          "reviewComments": 514,
           "ratedPrs": 25,
           "averageScore": 3.0,
           "poorPrs": 4,
           "excellentPrs": 4
         },
         "prs": [
+          {
+            "id": 1415,
+            "title": "[feat][agent] (8/10) add training graph optimization skill",
+            "author": "hitwdy",
+            "mergedAt": "2026-12-16T18:12:57+08:00",
+            "lines": 941,
+            "reviews": 12,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "xuyujun",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1415",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/references/compiler-diagnosis.md:27",
+                "body": "一般(S2): 【文档同步】这一行把 `npugraph_ex` 和 aclgraph 合并成“只支持推理、不支持反向 capture”，但本仓 GraphTrainer 的 ACLGraph 已在前反向 joint FX 图上做分段捕获：`docs/feature_guides/dsv4_aclgraph_implementation.md:3` 描述前反向联合图，`:125` 有 A3 8 卡 100 步验证，`tests/integration_tests/deepseek_v4.py:174` 的 `dsv4_aclgraph_ep4_fsdp4` 也启用 `mutation-functionalization+aclgraph`，运行时用 `torch_npu.npu.NPUGraph()`。按这行读，agent 会把 ACLGraph 当成推理专用而跳过这条已支持的训练路径；`SKILL.md:33` 也只把限制归给 `npugraph_ex`，两处对不上。建议拆成两行：`npugraph_ex` 保留官方推理限制，aclgraph 单列并写明本仓支持前反向、链接 `docs/feature_guides/dsv4_aclgraph_implementation.md`。 问题编号：R1415-001 <!-- pilot-issue:814:1 --> <!-- pilot-review:83d64e68f4f54d2980b32145ef447832:aaf399671cfd2b2c1aaa38b3 --> 审查版本：`d215ce57f88a99e36516502e0dc12fda745d4365`",
+                "createdAt": "2026-11-28T18:07:25+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/scripts/compile_evidence.py:108",
+                "body": "[P1] `compile_evidence.py` 忽略 `checkpoint_step`，续训场景下 warmup / 稳态 / 重编译统计全面错位 `.agents/plugins/model-training-tuner/scripts/tuner/training_entry.py:269, 357-358` 定义测量窗口起点为 `first_measured = spec[\"workload\"][\"checkpoint_step\"] + spec[\"measurement\"][\"warmup_steps\"] + 1`，训练步号从 `checkpoint_step + 1` 起步。当前本脚本仅读取 `warmup_steps` 而忽略 `checkpoint_step`，在 `checkpoint_step > 0`（tuner 正式对照的常见模式，如从 `step-100` 续训、`warmup_steps=5`）时会触发四处偏差： 1. `timing()` 中 `step > warmup_steps` 会把所有冷编译预热步（如 step 101）混入 `measured`，污染 `steady_median_seconds`； 2. `rank_summary()` 中 `recompiles_after_warmup`（`event[\"step\"] > warmup_steps`）会把首步正常编译误判为「预热后重编译」； 3. `warm` 条件 `0 < step <= warmup_steps` 永远为空，导致 `warmup_overhead_seconds` 恒为 `None`； 4. `first_measured_step` 输出 `warmup_steps + 1`，与 `training_entry.py` 判定的 `compile_stable` 测量窗口不一致。 **建议**：同时从 `contract.json`（`spec.workload.checkpoint_step`）或 `metrics[\"workload\"][\"checkpoint_step\"]` 解析 `checkpoint_step`（默认 `0`），令 `warmup_end = checkpoint_step + warmup_steps`、`first_measured_step = warmup_end + 1`，相应将 `warm` 改为 `checkpoint_step < step <= warmup_end`，`measured` 与 `recompiles_after_warmup` 改为 `step > warmup_end`。",
+                "createdAt": "2026-12-14T22:36:29+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/references/compiler-diagnosis.md:114",
+                "body": "[P2] `torchtitan_npu/models/common/metadata_extension.py` 在 `0.3.0` 分支不存在 本行引用的 `torchtitan_npu/models/common/metadata_extension.py` 在目标分支 `0.3.0` 中不存在。当前 `0.3.0` 仓内 `register_dataclass` 的实际实现位于 `torchtitan_npu/models/deepseek_v4/metadata.py` 与 `torchtitan_npu/models/deepseek_v4/aclgraph_metadata.py`。 **建议**：更正为 `0.3.0` 实际存在的文件路径，避免 Agent 按指引查空路径。",
+                "createdAt": "2026-12-14T22:36:30+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/scripts/compile_evidence.py:178",
+                "body": "[P2] 与文档口径不一致：文档要求以 `runtime_config-rank*.json` 为准，而脚本仅读 `effective_config-rank*.json` `tuner/training_entry.py:238-239` 同时写入解析期配置 `effective_config-rank{rank}.json` 与 Trainer 构建及 override 生效后的 `runtime_config-rank{rank}.json`。`SKILL.md:58` 与 `references/compiler-diagnosis.md:37` 均明确要求「以运行后的 `runtime_config-rank*.json` 中解析后的 `compile.*` 为准」，但此处仅读取 `effective_config-rank{rank}.json`。当构建期逻辑（如 CP 场景自动跳过编译）改写 `compile.*` 时，汇总结果将无法反映实际生效配置。 **建议**：补充读取 `runtime_config-rank{rank}.json` 中的 `compile.*`（并列输出或优先采用 runtime 配置并与 parsed 对照），使脚本与文档口径一致。",
+                "createdAt": "2026-12-14T22:36:32+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/references/compiler-diagnosis.md:143",
+                "body": "[P1] 历史意见未闭环：仍将 `npugraph_ex` 与 `aclgraph` 合并标为「推理场景、不支持反向」，且 L160 漏链 ACLGraph 指南 本仓 `docs/feature_guides/dsv4_aclgraph_implementation.md` 已实现并验证 GraphTrainer 前反向 joint FX 图上的 `mutation-functionalization+aclgraph` 分段捕获（`PP=1`、`CP=1`、无 MTP/Auto Overlap）。当前本行仍将 `npugraph_ex` 与 `aclgraph` 合并为一行并写「要求完整训练捕获的候选先判为当前版本不适用」，既会误导 Agent 跳过本仓已支持的训练路径，也与 PR 描述第 2、3 点自相矛盾。 **建议**：将本行拆为两行——`npugraph_ex` 保留官方推理限制；`GraphTrainer ACLGraph` 单列说明本仓前反向分段捕获能力与限制，并在 L160 的目标仓文档清单补上 `docs/feature_guides/dsv4_aclgraph_implementation.md` 链接。",
+                "createdAt": "2026-12-14T22:57:55+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/scripts/compile_evidence.py:213",
+                "body": "[P2] rank 证据缺失或损坏时仍报告 `all_compile_stable=true` 与 `settings_identical_across_ranks=true` 脚本在 L169-213 仅扫描实际存在的 `metrics-rank*.json`，未校验 `world_size` 及 `0..world_size-1` 的完整性（对比主流程 `tuner/session.py:214-215` 与 `tuner/progress.py:32-36`）： 1. 当 `world_size=2` 但缺少 `metrics-rank1.json` 时，仅读取 rank 0 仍输出 `all_compile_stable=true`、`settings_identical_across_ranks=true`、`ranks_with_errors=[]`； 2. 当 `metrics-rank1.json` 损坏时，L179-181 跳过写入 `compile_stable` 与 `settings`，随后 L196 的 `if \"compile_stable\" in rank` 直接滤除损坏 rank，上述两项布尔汇总仍误报 `true`。 **建议**：参照 `tuner/session.py:214-215` 核对预期 `world_size` 与缺失 rank（以及损坏 rank），存在缺失或错误 rank 时显式报告 `missing_ranks` / `all_ranks_observed=false`，并将 `all_compile_stable` 与 `settings_identical_across_ranks` 置为 `false` 或 `None`。",
+                "createdAt": "2026-12-14T22:57:56+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/references/compiler-diagnosis.md:48",
+                "body": "[P2] `run_train_multinodes.sh` 已默认导出 `TORCHINDUCTOR_NPU_BACKEND=ascendc`，此处描述与源码不符 本行写「`run_train.sh` 默认设置，`run_train_multinodes.sh` 不设置，多机任务在每个节点显式导出」；但 `0.3.0` 源码 `scripts/run_train_multinodes.sh:33` 实际已默认设置 `export TORCHINDUCTOR_NPU_BACKEND=\"${TORCHINDUCTOR_NPU_BACKEND:-ascendc}\"`（与 `scripts/run_train.sh:26` 一致）。 **建议**：修正为「`run_train.sh` 与 `run_train_multinodes.sh` 均默认设置；直接通过自定义入口/裸 `torchrun` 启动时须在 `import torch` 前显式导出」。",
+                "createdAt": "2026-12-14T22:57:58+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/scripts/compile_evidence.py:57",
+                "body": "[P2] `unique_graphs` 增长不等同于重编译，首次捕获与新路径首次触发也会增长 `training_entry.py:274, 310` 记录的是 Dynamo `counters[\"stats\"][\"unique_graphs\"]`。此处 `recompiles()` 直接把相邻采样点 `graphs > previous` 的增量命名为 `recompiles`：首步冷捕获（如 `(0, 0) → (1, N)`）及后续首次走到新分支/周期性路径都会使 `unique_graphs` 增长，并不等同于已有帧的 guard 失效重编译（`dynamic-validation.md:20` 的「计数增加的 step 就是发生重编译的位置」同理不够准确）。 **建议**：将字段或说明区分为 `graph_additions` /「新增图捕获事件」（并排除首步初始捕获或标注首次捕获），真实重编译需结合日志 `Recompiling function` 或 `counters[\"recompiles\"]` 确认。",
+                "createdAt": "2026-12-14T22:57:59+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/SKILL.md:31",
+                "body": "[P2] 指向尚未合入兄弟技能的 6 处相对链接建议补充过渡期降级说明 当前 `SKILL.md:31, 32, 44, 93, 113` 与 `references/compiler-diagnosis.md:129` 引用的 `train-debugging`（`runtime-debugging.md` / `precision-debugging.md`）与 `train-parallel-tuning/SKILL.md` 在当前 `0.3.0` 分支均尚未合入。 **建议**：仿照 PR `#1413`（`train-memory-recompute-tuning`）的做法，在对应引用旁补充简短的过渡期降级说明（目标文件尚未合入时，保留现有日志/逐张量排查步骤并标注依赖缺失，不自行臆测排障或并行调整流程）。",
+                "createdAt": "2026-12-14T22:58:00+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/scripts/compile_evidence.py:382",
+                "body": "[P3] 建议在 `tests/unit_tests/tooling/` 为 `compile_evidence.py` 补充最小回归单测 仓内 `tests/unit_tests/tooling/` 已有同类技能离线脚本单测（如 `test_memory_snapshot_analysis.py`、`test_training_log_visualization.py`）。本脚本包含 `checkpoint_step` + `warmup_steps` 窗口核算、全 rank 完整性、配置一致性与日志截断扫描逻辑，建议补充离线单测防回归。",
+                "createdAt": "2026-12-14T22:58:02+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "zhaowei1936",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/scripts/compile_evidence.py:74",
+                "body": "`.../train-graph-optimization/scripts/compile_evidence.py:74`、`:101`、`:208` — 以 `step > warmup_steps` 划定测量窗口，漏掉了 tuner 契约里的 `workload.checkpoint_step` - 证据：脚本三处都只拿 `warmup_steps` 当起点 ```python measured = [seconds for step, seconds in rows if step > warmup_steps] # :74 \"recompiles_after_warmup\": sum(event[\"step\"] > warmup_steps for event in events) # :101 \"first_measured_step\": warmup_steps + 1 # :208 ``` 而同一插件的 wrapper 与证据层用的是 `checkpoint_step + warmup_steps + 1`： ```python first_measured = spec[\"workload\"][\"checkpoint_step\"] + spec[\"measurement\"][\"warmup_steps\"] + 1 # tuner/training_entry.py:357 def compile_window_stable(counts, first_measured): # tuner/training_entry.py:111 window = [count for step, count in counts if step >= first_measured - 1] start = spec[\"workload\"][\"checkpoint_step\"] + spec[\"measurement\"][\"warmup_steps\"] + 1 # tuner/evidence.py:103 ``` - 影响：`checkpoint_step > 0` 的续训运行（本技能第 4 步明确要求覆盖 checkpoint resume，tuner 也支持并要求 `initial_load_path`）会得到 4 个错误数字：窗口起点少算 `checkpoint_step` 步 → resume 预热段的重编译被算进 `recompiles_after_warmup`（会误判「测量窗口内仍有重编译」，按 `SKILL.md:107` 直接判该运行不能作为稳态证据）、`steady_median_seconds` 混入预热步、`first_measured_step` 报错、`warmup_overhead_seconds` 因 `len(warm) == warmup_steps` 永远不成立而恒为 `null`（静默丢诊断）。 - 实测复现（构造 fixture：`warmup_steps=2`、`checkpoint_step=5`、steps 6–15、`compile_counts=[[5,0],[6,3],[7,3],[8,3],[9,5],…]`）： ```text \"first_measured_step\": 3, # 应为 8（5+2+1） \"recompiles_after_warmup\": 2, # 应为 1（step 6 属于 resume 预热） \"warmup_overhead_seconds\": null, # 续训时恒为 null \"steady_median_seconds\": 20.5 # 含 step 6–7 的预热样本 ``` - 建议：把窗口起点算成一个值并全程传参，`checkpoint_step` 在 `contract.json` 的 `spec.workload` 与 `metrics-rank*.json` 的 `workload` 里都有： ```python def resolve_first_measured(run_dir: Path) -> tuple[int, str]: errors: list[str] = [] contract = read_json(run_dir / \"contract.json\", errors) spec = contract.get(\"spec\") if contract else None spec = spec if isinstance(spec, dict) else {} measurement = spec.get(\"measurement\") if isinstance(spec.get(\"measurement\"), dict) else {} workload = spec.get(\"workload\") if isinstance(spec.get(\"workload\"), dict) else {} warmup, checkpoint = measurement.get(\"warmup_steps\"), workload.get(\"checkpoint_step\", 0) if isinstance(warmup, int) and warmup >= 0: base = checkpoint if isinstance(checkpoint, int) and checkpoint > 0 else 0 return base + warmup + 1, \"contract.json:spec.workload.checkpoint_step + spec.measurement.warmup_steps\" return 11, \"default (contract.json has no warmup_steps)\" ``` 随后把 `timing()` / `rank_summary()` 的 `step > warmup_steps` 改成 `step >= first_measured`，`warm` 改成 `first_measured - warmup <= step < first_measured`，并把 `first_measured_step` 直接输出该值（`checkpoint_step=0` 时与现行为完全等价）。",
+                "createdAt": "2026-12-15T09:38:11+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "zhaowei1936",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/scripts/compile_evidence.py:24",
+                "body": "`compile_evidence.py:24` — `backend_failed` 只匹配 `BackendCompilerFailed`，漏掉 Inductor 侧同一层的其他签名 - 证据：`\"backend_failed\": re.compile(r\"BackendCompilerFailed\", re.IGNORECASE)`；而 `SKILL.md:80` 要求把「backend/lowering 失败」定位到 `BackendCompilerFailed`/unsupported op/fake-meta 不完整。Inductor 常见失败是 `InductorError`、`LoweringException`、`CompileError`，命中不了。 - 建议：`re.compile(r\"BackendCompilerFailed|InductorError|LoweringException|CompileError\")`，或拆成独立 key 分别计数（对 agent 归因更有用）。作者已在 PR 描述自述此项，合并前改一行成本极低。",
+                "createdAt": "2026-12-15T09:40:49+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1560,
+            "title": "[feat] 在每次 DistMuon 更新后释放设备缓冲，降低训练显存峰值",
+            "author": "NoGood",
+            "mergedAt": "2026-12-16T15:40:50+08:00",
+            "lines": 221,
+            "reviews": 3,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "xuyujun",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1560",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/patches/torchtitan/distributed/flex_shard/_optimizer_reshard_runtime.py:50",
+                "body": "[P2] `reserve_buffers()` 直接调用 `original_reserve` 导致初始缓冲仍在 `transfer_stream` 上分配，与上游 `#5677` 核心设计偏离，会造成 `reserved` 显存滞留和初始化瞬时峰值 1. **跨流缓存池滞留**：TorchTitan 0.4.0 原生 `original_reserve` 会进入 `with device_handle.stream(context.transfer_stream):` 分配 2 个 pipeline slot 的 `storage_exchange`、`compute_exchange`、`storage_scratch`。在 `original_reserve` 返回后调用 `_resize_scratch(self, allocate=False)` 释放时，这些块归还到的是 `transfer_stream` 私有空闲池；而后续 `run()` 是在 `caller` 流上执行 `resize_(size)`，无法复用 `transfer_stream` 池里的空闲块，会导致这部分显存长期滞留在 `reserved` 池中（上游 `pytorch/torchtitan#5677` 明确说明 *\"Dropping scratch allocated on the transfer stream does not let the caller stream reuse its cached blocks\"* 并移除了 `transfer_stream` 下的预分配）。当前 PR 仅汇报了 `allocated` 峰值，建议一并核对 `reserved` 峰值。 2. **初始化/重规划瞬时峰值**：`original_reserve` 期间所有 slot 缓冲同时存在，直到末尾才统一 `resize_(0)`；上游 `#5677` 是在 `_reserve_tensor` 中逐张量准备容量并立即 `resize_(0)`。 **建议**：在保留 `_BufferSlot.reserve` 现有签名以兼容 `LocalPrefetchRuntime`（`cpu_offload_muon.py`）的前提下，对 `type(self) is _BucketedRedistributionRuntime` 路径改为在 `caller` 流上逐张量准备容量并立即 `resize_(0)`，避免切入 `transfer_stream` 分配，并补充 `reserved` 峰值对比数据。",
+                "createdAt": "2026-12-15T19:52:57+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/patches/torchtitan/distributed/flex_shard/_optimizer_reshard_runtime.py:4",
+                "body": "[P3] 临时补丁头注释格式对齐与 `run()` 返回值透传 1. 同级 `torchtitan_npu/patches/torchtitan/README.md` 约定补丁文件首行使用 `# Pending upstream PR: https://github.com/pytorch/torchtitan/pull/NNNN` 以配合盘点 `grep` 命令，当前文件使用 `# Upstream-PR:` 会被该校验漏检，建议按 `README.md` 规范统一（或同步调整 `README.md` 校验规则）。 2. 下方 L60 的 `run()` 包装建议保存 `result = original_run(self, *args, **kwargs)` 并在 `_resize_scratch(self, allocate=False)` 后 `return result`，以透传原方法返回值。",
+                "createdAt": "2026-12-15T19:52:58+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "zzyyjj012",
+                "path": "torchtitan_npu/patches/torchtitan/distributed/flex_shard/_optimizer_reshard_runtime.py",
+                "body": "再确认一下是否完整复现上游的功能",
+                "createdAt": "2026-12-15T20:07:16+08:00"
+              }
+            ]
+          },
           {
             "id": 1494,
             "title": "[docs] 更新首页训练配方、架构导航与性能基准",
@@ -66181,12 +66459,12 @@
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 222,
+            "review_comments": 233,
             "scored_prs": 25,
             "scored_poor": 4,
             "scored_excellent": 4,
-            "nonstandard_prs": 7,
-            "review_prs": 48
+            "nonstandard_prs": 9,
+            "review_prs": 50
           },
           {
             "name": "Messi8",
@@ -66196,12 +66474,12 @@
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 137,
+            "review_comments": 138,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
             "nonstandard_prs": 0,
-            "review_prs": 46
+            "review_prs": 47
           },
           {
             "name": "zhaowei1936",
@@ -66211,18 +66489,18 @@
             "rated_prs": 3,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 37,
+            "review_comments": 39,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
             "nonstandard_prs": 20,
-            "review_prs": 13
+            "review_prs": 14
           },
           {
             "name": "hitwdy",
-            "submit_prs": 15,
-            "submit_lines": 15090,
-            "received_reviews": 123,
+            "submit_prs": 16,
+            "submit_lines": 16031,
+            "received_reviews": 135,
             "rated_prs": 4,
             "poor_prs": 0,
             "excellent_prs": 1,
@@ -66279,6 +66557,21 @@
             "review_prs": 2
           },
           {
+            "name": "zzyyjj012",
+            "submit_prs": 0,
+            "submit_lines": 0,
+            "received_reviews": 0,
+            "rated_prs": 0,
+            "poor_prs": 0,
+            "excellent_prs": 0,
+            "review_comments": 11,
+            "scored_prs": 0,
+            "scored_poor": 0,
+            "scored_excellent": 0,
+            "nonstandard_prs": 10,
+            "review_prs": 8
+          },
+          {
             "name": "YueGuoDora",
             "submit_prs": 5,
             "submit_lines": 3819,
@@ -66307,21 +66600,6 @@
             "scored_excellent": 0,
             "nonstandard_prs": 0,
             "review_prs": 3
-          },
-          {
-            "name": "zzyyjj012",
-            "submit_prs": 0,
-            "submit_lines": 0,
-            "received_reviews": 0,
-            "rated_prs": 0,
-            "poor_prs": 0,
-            "excellent_prs": 0,
-            "review_comments": 10,
-            "scored_prs": 0,
-            "scored_poor": 0,
-            "scored_excellent": 0,
-            "nonstandard_prs": 10,
-            "review_prs": 7
           },
           {
             "name": "zhangguoguang",
@@ -66399,6 +66677,21 @@
             "review_prs": 0
           },
           {
+            "name": "NoGood",
+            "submit_prs": 3,
+            "submit_lines": 760,
+            "received_reviews": 11,
+            "rated_prs": 0,
+            "poor_prs": 0,
+            "excellent_prs": 0,
+            "review_comments": 0,
+            "scored_prs": 0,
+            "scored_poor": 0,
+            "scored_excellent": 0,
+            "nonstandard_prs": 0,
+            "review_prs": 0
+          },
+          {
             "name": "xiaomagemafeifei",
             "submit_prs": 1,
             "submit_lines": 5346,
@@ -66457,21 +66750,6 @@
             "scored_excellent": 0,
             "nonstandard_prs": 0,
             "review_prs": 1
-          },
-          {
-            "name": "NoGood",
-            "submit_prs": 2,
-            "submit_lines": 539,
-            "received_reviews": 8,
-            "rated_prs": 0,
-            "poor_prs": 0,
-            "excellent_prs": 0,
-            "review_comments": 0,
-            "scored_prs": 0,
-            "scored_poor": 0,
-            "scored_excellent": 0,
-            "nonstandard_prs": 0,
-            "review_prs": 0
           },
           {
             "name": "weixin_69877254",
@@ -66730,14 +67008,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -73895,14 +74173,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -79748,14 +80026,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -88488,14 +88766,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -94768,14 +95046,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -97759,14 +98037,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -101931,14 +102209,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -105970,14 +106248,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -108641,14 +108919,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -110510,14 +110788,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -111512,14 +111790,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -112243,14 +112521,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       }
@@ -112337,15 +112615,154 @@
           ]
         },
         "metrics": {
-          "mergedPrs": 336,
-          "lines": 434716,
-          "reviewComments": 1475,
+          "mergedPrs": 338,
+          "lines": 435878,
+          "reviewComments": 1490,
           "ratedPrs": 74,
           "averageScore": 3.01,
           "poorPrs": 6,
           "excellentPrs": 10
         },
         "prs": [
+          {
+            "id": 1415,
+            "title": "[feat][agent] (8/10) add training graph optimization skill",
+            "author": "hitwdy",
+            "mergedAt": "2026-12-16T18:12:57+08:00",
+            "lines": 941,
+            "reviews": 12,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "xuyujun",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1415",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/references/compiler-diagnosis.md:27",
+                "body": "一般(S2): 【文档同步】这一行把 `npugraph_ex` 和 aclgraph 合并成“只支持推理、不支持反向 capture”，但本仓 GraphTrainer 的 ACLGraph 已在前反向 joint FX 图上做分段捕获：`docs/feature_guides/dsv4_aclgraph_implementation.md:3` 描述前反向联合图，`:125` 有 A3 8 卡 100 步验证，`tests/integration_tests/deepseek_v4.py:174` 的 `dsv4_aclgraph_ep4_fsdp4` 也启用 `mutation-functionalization+aclgraph`，运行时用 `torch_npu.npu.NPUGraph()`。按这行读，agent 会把 ACLGraph 当成推理专用而跳过这条已支持的训练路径；`SKILL.md:33` 也只把限制归给 `npugraph_ex`，两处对不上。建议拆成两行：`npugraph_ex` 保留官方推理限制，aclgraph 单列并写明本仓支持前反向、链接 `docs/feature_guides/dsv4_aclgraph_implementation.md`。 问题编号：R1415-001 <!-- pilot-issue:814:1 --> <!-- pilot-review:83d64e68f4f54d2980b32145ef447832:aaf399671cfd2b2c1aaa38b3 --> 审查版本：`d215ce57f88a99e36516502e0dc12fda745d4365`",
+                "createdAt": "2026-11-28T18:07:25+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/scripts/compile_evidence.py:108",
+                "body": "[P1] `compile_evidence.py` 忽略 `checkpoint_step`，续训场景下 warmup / 稳态 / 重编译统计全面错位 `.agents/plugins/model-training-tuner/scripts/tuner/training_entry.py:269, 357-358` 定义测量窗口起点为 `first_measured = spec[\"workload\"][\"checkpoint_step\"] + spec[\"measurement\"][\"warmup_steps\"] + 1`，训练步号从 `checkpoint_step + 1` 起步。当前本脚本仅读取 `warmup_steps` 而忽略 `checkpoint_step`，在 `checkpoint_step > 0`（tuner 正式对照的常见模式，如从 `step-100` 续训、`warmup_steps=5`）时会触发四处偏差： 1. `timing()` 中 `step > warmup_steps` 会把所有冷编译预热步（如 step 101）混入 `measured`，污染 `steady_median_seconds`； 2. `rank_summary()` 中 `recompiles_after_warmup`（`event[\"step\"] > warmup_steps`）会把首步正常编译误判为「预热后重编译」； 3. `warm` 条件 `0 < step <= warmup_steps` 永远为空，导致 `warmup_overhead_seconds` 恒为 `None`； 4. `first_measured_step` 输出 `warmup_steps + 1`，与 `training_entry.py` 判定的 `compile_stable` 测量窗口不一致。 **建议**：同时从 `contract.json`（`spec.workload.checkpoint_step`）或 `metrics[\"workload\"][\"checkpoint_step\"]` 解析 `checkpoint_step`（默认 `0`），令 `warmup_end = checkpoint_step + warmup_steps`、`first_measured_step = warmup_end + 1`，相应将 `warm` 改为 `checkpoint_step < step <= warmup_end`，`measured` 与 `recompiles_after_warmup` 改为 `step > warmup_end`。",
+                "createdAt": "2026-12-14T22:36:29+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/references/compiler-diagnosis.md:114",
+                "body": "[P2] `torchtitan_npu/models/common/metadata_extension.py` 在 `0.3.0` 分支不存在 本行引用的 `torchtitan_npu/models/common/metadata_extension.py` 在目标分支 `0.3.0` 中不存在。当前 `0.3.0` 仓内 `register_dataclass` 的实际实现位于 `torchtitan_npu/models/deepseek_v4/metadata.py` 与 `torchtitan_npu/models/deepseek_v4/aclgraph_metadata.py`。 **建议**：更正为 `0.3.0` 实际存在的文件路径，避免 Agent 按指引查空路径。",
+                "createdAt": "2026-12-14T22:36:30+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/scripts/compile_evidence.py:178",
+                "body": "[P2] 与文档口径不一致：文档要求以 `runtime_config-rank*.json` 为准，而脚本仅读 `effective_config-rank*.json` `tuner/training_entry.py:238-239` 同时写入解析期配置 `effective_config-rank{rank}.json` 与 Trainer 构建及 override 生效后的 `runtime_config-rank{rank}.json`。`SKILL.md:58` 与 `references/compiler-diagnosis.md:37` 均明确要求「以运行后的 `runtime_config-rank*.json` 中解析后的 `compile.*` 为准」，但此处仅读取 `effective_config-rank{rank}.json`。当构建期逻辑（如 CP 场景自动跳过编译）改写 `compile.*` 时，汇总结果将无法反映实际生效配置。 **建议**：补充读取 `runtime_config-rank{rank}.json` 中的 `compile.*`（并列输出或优先采用 runtime 配置并与 parsed 对照），使脚本与文档口径一致。",
+                "createdAt": "2026-12-14T22:36:32+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/references/compiler-diagnosis.md:143",
+                "body": "[P1] 历史意见未闭环：仍将 `npugraph_ex` 与 `aclgraph` 合并标为「推理场景、不支持反向」，且 L160 漏链 ACLGraph 指南 本仓 `docs/feature_guides/dsv4_aclgraph_implementation.md` 已实现并验证 GraphTrainer 前反向 joint FX 图上的 `mutation-functionalization+aclgraph` 分段捕获（`PP=1`、`CP=1`、无 MTP/Auto Overlap）。当前本行仍将 `npugraph_ex` 与 `aclgraph` 合并为一行并写「要求完整训练捕获的候选先判为当前版本不适用」，既会误导 Agent 跳过本仓已支持的训练路径，也与 PR 描述第 2、3 点自相矛盾。 **建议**：将本行拆为两行——`npugraph_ex` 保留官方推理限制；`GraphTrainer ACLGraph` 单列说明本仓前反向分段捕获能力与限制，并在 L160 的目标仓文档清单补上 `docs/feature_guides/dsv4_aclgraph_implementation.md` 链接。",
+                "createdAt": "2026-12-14T22:57:55+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/scripts/compile_evidence.py:213",
+                "body": "[P2] rank 证据缺失或损坏时仍报告 `all_compile_stable=true` 与 `settings_identical_across_ranks=true` 脚本在 L169-213 仅扫描实际存在的 `metrics-rank*.json`，未校验 `world_size` 及 `0..world_size-1` 的完整性（对比主流程 `tuner/session.py:214-215` 与 `tuner/progress.py:32-36`）： 1. 当 `world_size=2` 但缺少 `metrics-rank1.json` 时，仅读取 rank 0 仍输出 `all_compile_stable=true`、`settings_identical_across_ranks=true`、`ranks_with_errors=[]`； 2. 当 `metrics-rank1.json` 损坏时，L179-181 跳过写入 `compile_stable` 与 `settings`，随后 L196 的 `if \"compile_stable\" in rank` 直接滤除损坏 rank，上述两项布尔汇总仍误报 `true`。 **建议**：参照 `tuner/session.py:214-215` 核对预期 `world_size` 与缺失 rank（以及损坏 rank），存在缺失或错误 rank 时显式报告 `missing_ranks` / `all_ranks_observed=false`，并将 `all_compile_stable` 与 `settings_identical_across_ranks` 置为 `false` 或 `None`。",
+                "createdAt": "2026-12-14T22:57:56+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/references/compiler-diagnosis.md:48",
+                "body": "[P2] `run_train_multinodes.sh` 已默认导出 `TORCHINDUCTOR_NPU_BACKEND=ascendc`，此处描述与源码不符 本行写「`run_train.sh` 默认设置，`run_train_multinodes.sh` 不设置，多机任务在每个节点显式导出」；但 `0.3.0` 源码 `scripts/run_train_multinodes.sh:33` 实际已默认设置 `export TORCHINDUCTOR_NPU_BACKEND=\"${TORCHINDUCTOR_NPU_BACKEND:-ascendc}\"`（与 `scripts/run_train.sh:26` 一致）。 **建议**：修正为「`run_train.sh` 与 `run_train_multinodes.sh` 均默认设置；直接通过自定义入口/裸 `torchrun` 启动时须在 `import torch` 前显式导出」。",
+                "createdAt": "2026-12-14T22:57:58+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/scripts/compile_evidence.py:57",
+                "body": "[P2] `unique_graphs` 增长不等同于重编译，首次捕获与新路径首次触发也会增长 `training_entry.py:274, 310` 记录的是 Dynamo `counters[\"stats\"][\"unique_graphs\"]`。此处 `recompiles()` 直接把相邻采样点 `graphs > previous` 的增量命名为 `recompiles`：首步冷捕获（如 `(0, 0) → (1, N)`）及后续首次走到新分支/周期性路径都会使 `unique_graphs` 增长，并不等同于已有帧的 guard 失效重编译（`dynamic-validation.md:20` 的「计数增加的 step 就是发生重编译的位置」同理不够准确）。 **建议**：将字段或说明区分为 `graph_additions` /「新增图捕获事件」（并排除首步初始捕获或标注首次捕获），真实重编译需结合日志 `Recompiling function` 或 `counters[\"recompiles\"]` 确认。",
+                "createdAt": "2026-12-14T22:57:59+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/SKILL.md:31",
+                "body": "[P2] 指向尚未合入兄弟技能的 6 处相对链接建议补充过渡期降级说明 当前 `SKILL.md:31, 32, 44, 93, 113` 与 `references/compiler-diagnosis.md:129` 引用的 `train-debugging`（`runtime-debugging.md` / `precision-debugging.md`）与 `train-parallel-tuning/SKILL.md` 在当前 `0.3.0` 分支均尚未合入。 **建议**：仿照 PR `#1413`（`train-memory-recompute-tuning`）的做法，在对应引用旁补充简短的过渡期降级说明（目标文件尚未合入时，保留现有日志/逐张量排查步骤并标注依赖缺失，不自行臆测排障或并行调整流程）。",
+                "createdAt": "2026-12-14T22:58:00+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/scripts/compile_evidence.py:382",
+                "body": "[P3] 建议在 `tests/unit_tests/tooling/` 为 `compile_evidence.py` 补充最小回归单测 仓内 `tests/unit_tests/tooling/` 已有同类技能离线脚本单测（如 `test_memory_snapshot_analysis.py`、`test_training_log_visualization.py`）。本脚本包含 `checkpoint_step` + `warmup_steps` 窗口核算、全 rank 完整性、配置一致性与日志截断扫描逻辑，建议补充离线单测防回归。",
+                "createdAt": "2026-12-14T22:58:02+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "zhaowei1936",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/scripts/compile_evidence.py:74",
+                "body": "`.../train-graph-optimization/scripts/compile_evidence.py:74`、`:101`、`:208` — 以 `step > warmup_steps` 划定测量窗口，漏掉了 tuner 契约里的 `workload.checkpoint_step` - 证据：脚本三处都只拿 `warmup_steps` 当起点 ```python measured = [seconds for step, seconds in rows if step > warmup_steps] # :74 \"recompiles_after_warmup\": sum(event[\"step\"] > warmup_steps for event in events) # :101 \"first_measured_step\": warmup_steps + 1 # :208 ``` 而同一插件的 wrapper 与证据层用的是 `checkpoint_step + warmup_steps + 1`： ```python first_measured = spec[\"workload\"][\"checkpoint_step\"] + spec[\"measurement\"][\"warmup_steps\"] + 1 # tuner/training_entry.py:357 def compile_window_stable(counts, first_measured): # tuner/training_entry.py:111 window = [count for step, count in counts if step >= first_measured - 1] start = spec[\"workload\"][\"checkpoint_step\"] + spec[\"measurement\"][\"warmup_steps\"] + 1 # tuner/evidence.py:103 ``` - 影响：`checkpoint_step > 0` 的续训运行（本技能第 4 步明确要求覆盖 checkpoint resume，tuner 也支持并要求 `initial_load_path`）会得到 4 个错误数字：窗口起点少算 `checkpoint_step` 步 → resume 预热段的重编译被算进 `recompiles_after_warmup`（会误判「测量窗口内仍有重编译」，按 `SKILL.md:107` 直接判该运行不能作为稳态证据）、`steady_median_seconds` 混入预热步、`first_measured_step` 报错、`warmup_overhead_seconds` 因 `len(warm) == warmup_steps` 永远不成立而恒为 `null`（静默丢诊断）。 - 实测复现（构造 fixture：`warmup_steps=2`、`checkpoint_step=5`、steps 6–15、`compile_counts=[[5,0],[6,3],[7,3],[8,3],[9,5],…]`）： ```text \"first_measured_step\": 3, # 应为 8（5+2+1） \"recompiles_after_warmup\": 2, # 应为 1（step 6 属于 resume 预热） \"warmup_overhead_seconds\": null, # 续训时恒为 null \"steady_median_seconds\": 20.5 # 含 step 6–7 的预热样本 ``` - 建议：把窗口起点算成一个值并全程传参，`checkpoint_step` 在 `contract.json` 的 `spec.workload` 与 `metrics-rank*.json` 的 `workload` 里都有： ```python def resolve_first_measured(run_dir: Path) -> tuple[int, str]: errors: list[str] = [] contract = read_json(run_dir / \"contract.json\", errors) spec = contract.get(\"spec\") if contract else None spec = spec if isinstance(spec, dict) else {} measurement = spec.get(\"measurement\") if isinstance(spec.get(\"measurement\"), dict) else {} workload = spec.get(\"workload\") if isinstance(spec.get(\"workload\"), dict) else {} warmup, checkpoint = measurement.get(\"warmup_steps\"), workload.get(\"checkpoint_step\", 0) if isinstance(warmup, int) and warmup >= 0: base = checkpoint if isinstance(checkpoint, int) and checkpoint > 0 else 0 return base + warmup + 1, \"contract.json:spec.workload.checkpoint_step + spec.measurement.warmup_steps\" return 11, \"default (contract.json has no warmup_steps)\" ``` 随后把 `timing()` / `rank_summary()` 的 `step > warmup_steps` 改成 `step >= first_measured`，`warm` 改成 `first_measured - warmup <= step < first_measured`，并把 `first_measured_step` 直接输出该值（`checkpoint_step=0` 时与现行为完全等价）。",
+                "createdAt": "2026-12-15T09:38:11+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "zhaowei1936",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/scripts/compile_evidence.py:24",
+                "body": "`compile_evidence.py:24` — `backend_failed` 只匹配 `BackendCompilerFailed`，漏掉 Inductor 侧同一层的其他签名 - 证据：`\"backend_failed\": re.compile(r\"BackendCompilerFailed\", re.IGNORECASE)`；而 `SKILL.md:80` 要求把「backend/lowering 失败」定位到 `BackendCompilerFailed`/unsupported op/fake-meta 不完整。Inductor 常见失败是 `InductorError`、`LoweringException`、`CompileError`，命中不了。 - 建议：`re.compile(r\"BackendCompilerFailed|InductorError|LoweringException|CompileError\")`，或拆成独立 key 分别计数（对 agent 归因更有用）。作者已在 PR 描述自述此项，合并前改一行成本极低。",
+                "createdAt": "2026-12-15T09:40:49+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1560,
+            "title": "[feat] 在每次 DistMuon 更新后释放设备缓冲，降低训练显存峰值",
+            "author": "NoGood",
+            "mergedAt": "2026-12-16T15:40:50+08:00",
+            "lines": 221,
+            "reviews": 3,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "xuyujun",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1560",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/patches/torchtitan/distributed/flex_shard/_optimizer_reshard_runtime.py:50",
+                "body": "[P2] `reserve_buffers()` 直接调用 `original_reserve` 导致初始缓冲仍在 `transfer_stream` 上分配，与上游 `#5677` 核心设计偏离，会造成 `reserved` 显存滞留和初始化瞬时峰值 1. **跨流缓存池滞留**：TorchTitan 0.4.0 原生 `original_reserve` 会进入 `with device_handle.stream(context.transfer_stream):` 分配 2 个 pipeline slot 的 `storage_exchange`、`compute_exchange`、`storage_scratch`。在 `original_reserve` 返回后调用 `_resize_scratch(self, allocate=False)` 释放时，这些块归还到的是 `transfer_stream` 私有空闲池；而后续 `run()` 是在 `caller` 流上执行 `resize_(size)`，无法复用 `transfer_stream` 池里的空闲块，会导致这部分显存长期滞留在 `reserved` 池中（上游 `pytorch/torchtitan#5677` 明确说明 *\"Dropping scratch allocated on the transfer stream does not let the caller stream reuse its cached blocks\"* 并移除了 `transfer_stream` 下的预分配）。当前 PR 仅汇报了 `allocated` 峰值，建议一并核对 `reserved` 峰值。 2. **初始化/重规划瞬时峰值**：`original_reserve` 期间所有 slot 缓冲同时存在，直到末尾才统一 `resize_(0)`；上游 `#5677` 是在 `_reserve_tensor` 中逐张量准备容量并立即 `resize_(0)`。 **建议**：在保留 `_BufferSlot.reserve` 现有签名以兼容 `LocalPrefetchRuntime`（`cpu_offload_muon.py`）的前提下，对 `type(self) is _BucketedRedistributionRuntime` 路径改为在 `caller` 流上逐张量准备容量并立即 `resize_(0)`，避免切入 `transfer_stream` 分配，并补充 `reserved` 峰值对比数据。",
+                "createdAt": "2026-12-15T19:52:57+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/patches/torchtitan/distributed/flex_shard/_optimizer_reshard_runtime.py:4",
+                "body": "[P3] 临时补丁头注释格式对齐与 `run()` 返回值透传 1. 同级 `torchtitan_npu/patches/torchtitan/README.md` 约定补丁文件首行使用 `# Pending upstream PR: https://github.com/pytorch/torchtitan/pull/NNNN` 以配合盘点 `grep` 命令，当前文件使用 `# Upstream-PR:` 会被该校验漏检，建议按 `README.md` 规范统一（或同步调整 `README.md` 校验规则）。 2. 下方 L60 的 `run()` 包装建议保存 `result = original_run(self, *args, **kwargs)` 并在 `_resize_scratch(self, allocate=False)` 后 `return result`，以透传原方法返回值。",
+                "createdAt": "2026-12-15T19:52:58+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "zzyyjj012",
+                "path": "torchtitan_npu/patches/torchtitan/distributed/flex_shard/_optimizer_reshard_runtime.py",
+                "body": "再确认一下是否完整复现上游的功能",
+                "createdAt": "2026-12-15T20:07:16+08:00"
+              }
+            ]
+          },
           {
             "id": 1494,
             "title": "[docs] 更新首页训练配方、架构导航与性能基准",
@@ -128838,12 +129255,12 @@
             "rated_prs": 4,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 642,
+            "review_comments": 653,
             "scored_prs": 53,
             "scored_poor": 5,
             "scored_excellent": 4,
-            "nonstandard_prs": 49,
-            "review_prs": 157
+            "nonstandard_prs": 51,
+            "review_prs": 159
           },
           {
             "name": "Messi8",
@@ -128853,12 +129270,12 @@
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 347,
+            "review_comments": 348,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
             "nonstandard_prs": 0,
-            "review_prs": 142
+            "review_prs": 143
           },
           {
             "name": "zhaowei1936",
@@ -128868,12 +129285,12 @@
             "rated_prs": 5,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 100,
+            "review_comments": 102,
             "scored_prs": 6,
             "scored_poor": 0,
             "scored_excellent": 2,
             "nonstandard_prs": 39,
-            "review_prs": 29
+            "review_prs": 30
           },
           {
             "name": "lrwei0709",
@@ -128892,9 +129309,9 @@
           },
           {
             "name": "hitwdy",
-            "submit_prs": 35,
-            "submit_lines": 61929,
-            "received_reviews": 223,
+            "submit_prs": 36,
+            "submit_lines": 62870,
+            "received_reviews": 235,
             "rated_prs": 10,
             "poor_prs": 0,
             "excellent_prs": 2,
@@ -128928,12 +129345,12 @@
             "rated_prs": 2,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 62,
+            "review_comments": 63,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
             "nonstandard_prs": 46,
-            "review_prs": 30
+            "review_prs": 31
           },
           {
             "name": "zhuofanshen",
@@ -129102,9 +129519,9 @@
           },
           {
             "name": "NoGood",
-            "submit_prs": 9,
-            "submit_lines": 5796,
-            "received_reviews": 41,
+            "submit_prs": 10,
+            "submit_lines": 6017,
+            "received_reviews": 44,
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
@@ -129822,14 +130239,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -146873,14 +147290,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -157080,14 +157497,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -160157,14 +160574,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       }
@@ -160251,15 +160668,154 @@
           ]
         },
         "metrics": {
-          "mergedPrs": 646,
-          "lines": 1117952,
-          "reviewComments": 2798,
+          "mergedPrs": 648,
+          "lines": 1119114,
+          "reviewComments": 2813,
           "ratedPrs": 259,
           "averageScore": 3.0,
           "poorPrs": 27,
           "excellentPrs": 34
         },
         "prs": [
+          {
+            "id": 1415,
+            "title": "[feat][agent] (8/10) add training graph optimization skill",
+            "author": "hitwdy",
+            "mergedAt": "2026-12-16T18:12:57+08:00",
+            "lines": 941,
+            "reviews": 12,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "xuyujun",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1415",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/references/compiler-diagnosis.md:27",
+                "body": "一般(S2): 【文档同步】这一行把 `npugraph_ex` 和 aclgraph 合并成“只支持推理、不支持反向 capture”，但本仓 GraphTrainer 的 ACLGraph 已在前反向 joint FX 图上做分段捕获：`docs/feature_guides/dsv4_aclgraph_implementation.md:3` 描述前反向联合图，`:125` 有 A3 8 卡 100 步验证，`tests/integration_tests/deepseek_v4.py:174` 的 `dsv4_aclgraph_ep4_fsdp4` 也启用 `mutation-functionalization+aclgraph`，运行时用 `torch_npu.npu.NPUGraph()`。按这行读，agent 会把 ACLGraph 当成推理专用而跳过这条已支持的训练路径；`SKILL.md:33` 也只把限制归给 `npugraph_ex`，两处对不上。建议拆成两行：`npugraph_ex` 保留官方推理限制，aclgraph 单列并写明本仓支持前反向、链接 `docs/feature_guides/dsv4_aclgraph_implementation.md`。 问题编号：R1415-001 <!-- pilot-issue:814:1 --> <!-- pilot-review:83d64e68f4f54d2980b32145ef447832:aaf399671cfd2b2c1aaa38b3 --> 审查版本：`d215ce57f88a99e36516502e0dc12fda745d4365`",
+                "createdAt": "2026-11-28T18:07:25+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/scripts/compile_evidence.py:108",
+                "body": "[P1] `compile_evidence.py` 忽略 `checkpoint_step`，续训场景下 warmup / 稳态 / 重编译统计全面错位 `.agents/plugins/model-training-tuner/scripts/tuner/training_entry.py:269, 357-358` 定义测量窗口起点为 `first_measured = spec[\"workload\"][\"checkpoint_step\"] + spec[\"measurement\"][\"warmup_steps\"] + 1`，训练步号从 `checkpoint_step + 1` 起步。当前本脚本仅读取 `warmup_steps` 而忽略 `checkpoint_step`，在 `checkpoint_step > 0`（tuner 正式对照的常见模式，如从 `step-100` 续训、`warmup_steps=5`）时会触发四处偏差： 1. `timing()` 中 `step > warmup_steps` 会把所有冷编译预热步（如 step 101）混入 `measured`，污染 `steady_median_seconds`； 2. `rank_summary()` 中 `recompiles_after_warmup`（`event[\"step\"] > warmup_steps`）会把首步正常编译误判为「预热后重编译」； 3. `warm` 条件 `0 < step <= warmup_steps` 永远为空，导致 `warmup_overhead_seconds` 恒为 `None`； 4. `first_measured_step` 输出 `warmup_steps + 1`，与 `training_entry.py` 判定的 `compile_stable` 测量窗口不一致。 **建议**：同时从 `contract.json`（`spec.workload.checkpoint_step`）或 `metrics[\"workload\"][\"checkpoint_step\"]` 解析 `checkpoint_step`（默认 `0`），令 `warmup_end = checkpoint_step + warmup_steps`、`first_measured_step = warmup_end + 1`，相应将 `warm` 改为 `checkpoint_step < step <= warmup_end`，`measured` 与 `recompiles_after_warmup` 改为 `step > warmup_end`。",
+                "createdAt": "2026-12-14T22:36:29+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/references/compiler-diagnosis.md:114",
+                "body": "[P2] `torchtitan_npu/models/common/metadata_extension.py` 在 `0.3.0` 分支不存在 本行引用的 `torchtitan_npu/models/common/metadata_extension.py` 在目标分支 `0.3.0` 中不存在。当前 `0.3.0` 仓内 `register_dataclass` 的实际实现位于 `torchtitan_npu/models/deepseek_v4/metadata.py` 与 `torchtitan_npu/models/deepseek_v4/aclgraph_metadata.py`。 **建议**：更正为 `0.3.0` 实际存在的文件路径，避免 Agent 按指引查空路径。",
+                "createdAt": "2026-12-14T22:36:30+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/scripts/compile_evidence.py:178",
+                "body": "[P2] 与文档口径不一致：文档要求以 `runtime_config-rank*.json` 为准，而脚本仅读 `effective_config-rank*.json` `tuner/training_entry.py:238-239` 同时写入解析期配置 `effective_config-rank{rank}.json` 与 Trainer 构建及 override 生效后的 `runtime_config-rank{rank}.json`。`SKILL.md:58` 与 `references/compiler-diagnosis.md:37` 均明确要求「以运行后的 `runtime_config-rank*.json` 中解析后的 `compile.*` 为准」，但此处仅读取 `effective_config-rank{rank}.json`。当构建期逻辑（如 CP 场景自动跳过编译）改写 `compile.*` 时，汇总结果将无法反映实际生效配置。 **建议**：补充读取 `runtime_config-rank{rank}.json` 中的 `compile.*`（并列输出或优先采用 runtime 配置并与 parsed 对照），使脚本与文档口径一致。",
+                "createdAt": "2026-12-14T22:36:32+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/references/compiler-diagnosis.md:143",
+                "body": "[P1] 历史意见未闭环：仍将 `npugraph_ex` 与 `aclgraph` 合并标为「推理场景、不支持反向」，且 L160 漏链 ACLGraph 指南 本仓 `docs/feature_guides/dsv4_aclgraph_implementation.md` 已实现并验证 GraphTrainer 前反向 joint FX 图上的 `mutation-functionalization+aclgraph` 分段捕获（`PP=1`、`CP=1`、无 MTP/Auto Overlap）。当前本行仍将 `npugraph_ex` 与 `aclgraph` 合并为一行并写「要求完整训练捕获的候选先判为当前版本不适用」，既会误导 Agent 跳过本仓已支持的训练路径，也与 PR 描述第 2、3 点自相矛盾。 **建议**：将本行拆为两行——`npugraph_ex` 保留官方推理限制；`GraphTrainer ACLGraph` 单列说明本仓前反向分段捕获能力与限制，并在 L160 的目标仓文档清单补上 `docs/feature_guides/dsv4_aclgraph_implementation.md` 链接。",
+                "createdAt": "2026-12-14T22:57:55+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/scripts/compile_evidence.py:213",
+                "body": "[P2] rank 证据缺失或损坏时仍报告 `all_compile_stable=true` 与 `settings_identical_across_ranks=true` 脚本在 L169-213 仅扫描实际存在的 `metrics-rank*.json`，未校验 `world_size` 及 `0..world_size-1` 的完整性（对比主流程 `tuner/session.py:214-215` 与 `tuner/progress.py:32-36`）： 1. 当 `world_size=2` 但缺少 `metrics-rank1.json` 时，仅读取 rank 0 仍输出 `all_compile_stable=true`、`settings_identical_across_ranks=true`、`ranks_with_errors=[]`； 2. 当 `metrics-rank1.json` 损坏时，L179-181 跳过写入 `compile_stable` 与 `settings`，随后 L196 的 `if \"compile_stable\" in rank` 直接滤除损坏 rank，上述两项布尔汇总仍误报 `true`。 **建议**：参照 `tuner/session.py:214-215` 核对预期 `world_size` 与缺失 rank（以及损坏 rank），存在缺失或错误 rank 时显式报告 `missing_ranks` / `all_ranks_observed=false`，并将 `all_compile_stable` 与 `settings_identical_across_ranks` 置为 `false` 或 `None`。",
+                "createdAt": "2026-12-14T22:57:56+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/references/compiler-diagnosis.md:48",
+                "body": "[P2] `run_train_multinodes.sh` 已默认导出 `TORCHINDUCTOR_NPU_BACKEND=ascendc`，此处描述与源码不符 本行写「`run_train.sh` 默认设置，`run_train_multinodes.sh` 不设置，多机任务在每个节点显式导出」；但 `0.3.0` 源码 `scripts/run_train_multinodes.sh:33` 实际已默认设置 `export TORCHINDUCTOR_NPU_BACKEND=\"${TORCHINDUCTOR_NPU_BACKEND:-ascendc}\"`（与 `scripts/run_train.sh:26` 一致）。 **建议**：修正为「`run_train.sh` 与 `run_train_multinodes.sh` 均默认设置；直接通过自定义入口/裸 `torchrun` 启动时须在 `import torch` 前显式导出」。",
+                "createdAt": "2026-12-14T22:57:58+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/scripts/compile_evidence.py:57",
+                "body": "[P2] `unique_graphs` 增长不等同于重编译，首次捕获与新路径首次触发也会增长 `training_entry.py:274, 310` 记录的是 Dynamo `counters[\"stats\"][\"unique_graphs\"]`。此处 `recompiles()` 直接把相邻采样点 `graphs > previous` 的增量命名为 `recompiles`：首步冷捕获（如 `(0, 0) → (1, N)`）及后续首次走到新分支/周期性路径都会使 `unique_graphs` 增长，并不等同于已有帧的 guard 失效重编译（`dynamic-validation.md:20` 的「计数增加的 step 就是发生重编译的位置」同理不够准确）。 **建议**：将字段或说明区分为 `graph_additions` /「新增图捕获事件」（并排除首步初始捕获或标注首次捕获），真实重编译需结合日志 `Recompiling function` 或 `counters[\"recompiles\"]` 确认。",
+                "createdAt": "2026-12-14T22:57:59+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/SKILL.md:31",
+                "body": "[P2] 指向尚未合入兄弟技能的 6 处相对链接建议补充过渡期降级说明 当前 `SKILL.md:31, 32, 44, 93, 113` 与 `references/compiler-diagnosis.md:129` 引用的 `train-debugging`（`runtime-debugging.md` / `precision-debugging.md`）与 `train-parallel-tuning/SKILL.md` 在当前 `0.3.0` 分支均尚未合入。 **建议**：仿照 PR `#1413`（`train-memory-recompute-tuning`）的做法，在对应引用旁补充简短的过渡期降级说明（目标文件尚未合入时，保留现有日志/逐张量排查步骤并标注依赖缺失，不自行臆测排障或并行调整流程）。",
+                "createdAt": "2026-12-14T22:58:00+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/scripts/compile_evidence.py:382",
+                "body": "[P3] 建议在 `tests/unit_tests/tooling/` 为 `compile_evidence.py` 补充最小回归单测 仓内 `tests/unit_tests/tooling/` 已有同类技能离线脚本单测（如 `test_memory_snapshot_analysis.py`、`test_training_log_visualization.py`）。本脚本包含 `checkpoint_step` + `warmup_steps` 窗口核算、全 rank 完整性、配置一致性与日志截断扫描逻辑，建议补充离线单测防回归。",
+                "createdAt": "2026-12-14T22:58:02+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "zhaowei1936",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/scripts/compile_evidence.py:74",
+                "body": "`.../train-graph-optimization/scripts/compile_evidence.py:74`、`:101`、`:208` — 以 `step > warmup_steps` 划定测量窗口，漏掉了 tuner 契约里的 `workload.checkpoint_step` - 证据：脚本三处都只拿 `warmup_steps` 当起点 ```python measured = [seconds for step, seconds in rows if step > warmup_steps] # :74 \"recompiles_after_warmup\": sum(event[\"step\"] > warmup_steps for event in events) # :101 \"first_measured_step\": warmup_steps + 1 # :208 ``` 而同一插件的 wrapper 与证据层用的是 `checkpoint_step + warmup_steps + 1`： ```python first_measured = spec[\"workload\"][\"checkpoint_step\"] + spec[\"measurement\"][\"warmup_steps\"] + 1 # tuner/training_entry.py:357 def compile_window_stable(counts, first_measured): # tuner/training_entry.py:111 window = [count for step, count in counts if step >= first_measured - 1] start = spec[\"workload\"][\"checkpoint_step\"] + spec[\"measurement\"][\"warmup_steps\"] + 1 # tuner/evidence.py:103 ``` - 影响：`checkpoint_step > 0` 的续训运行（本技能第 4 步明确要求覆盖 checkpoint resume，tuner 也支持并要求 `initial_load_path`）会得到 4 个错误数字：窗口起点少算 `checkpoint_step` 步 → resume 预热段的重编译被算进 `recompiles_after_warmup`（会误判「测量窗口内仍有重编译」，按 `SKILL.md:107` 直接判该运行不能作为稳态证据）、`steady_median_seconds` 混入预热步、`first_measured_step` 报错、`warmup_overhead_seconds` 因 `len(warm) == warmup_steps` 永远不成立而恒为 `null`（静默丢诊断）。 - 实测复现（构造 fixture：`warmup_steps=2`、`checkpoint_step=5`、steps 6–15、`compile_counts=[[5,0],[6,3],[7,3],[8,3],[9,5],…]`）： ```text \"first_measured_step\": 3, # 应为 8（5+2+1） \"recompiles_after_warmup\": 2, # 应为 1（step 6 属于 resume 预热） \"warmup_overhead_seconds\": null, # 续训时恒为 null \"steady_median_seconds\": 20.5 # 含 step 6–7 的预热样本 ``` - 建议：把窗口起点算成一个值并全程传参，`checkpoint_step` 在 `contract.json` 的 `spec.workload` 与 `metrics-rank*.json` 的 `workload` 里都有： ```python def resolve_first_measured(run_dir: Path) -> tuple[int, str]: errors: list[str] = [] contract = read_json(run_dir / \"contract.json\", errors) spec = contract.get(\"spec\") if contract else None spec = spec if isinstance(spec, dict) else {} measurement = spec.get(\"measurement\") if isinstance(spec.get(\"measurement\"), dict) else {} workload = spec.get(\"workload\") if isinstance(spec.get(\"workload\"), dict) else {} warmup, checkpoint = measurement.get(\"warmup_steps\"), workload.get(\"checkpoint_step\", 0) if isinstance(warmup, int) and warmup >= 0: base = checkpoint if isinstance(checkpoint, int) and checkpoint > 0 else 0 return base + warmup + 1, \"contract.json:spec.workload.checkpoint_step + spec.measurement.warmup_steps\" return 11, \"default (contract.json has no warmup_steps)\" ``` 随后把 `timing()` / `rank_summary()` 的 `step > warmup_steps` 改成 `step >= first_measured`，`warm` 改成 `first_measured - warmup <= step < first_measured`，并把 `first_measured_step` 直接输出该值（`checkpoint_step=0` 时与现行为完全等价）。",
+                "createdAt": "2026-12-15T09:38:11+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "zhaowei1936",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/scripts/compile_evidence.py:24",
+                "body": "`compile_evidence.py:24` — `backend_failed` 只匹配 `BackendCompilerFailed`，漏掉 Inductor 侧同一层的其他签名 - 证据：`\"backend_failed\": re.compile(r\"BackendCompilerFailed\", re.IGNORECASE)`；而 `SKILL.md:80` 要求把「backend/lowering 失败」定位到 `BackendCompilerFailed`/unsupported op/fake-meta 不完整。Inductor 常见失败是 `InductorError`、`LoweringException`、`CompileError`，命中不了。 - 建议：`re.compile(r\"BackendCompilerFailed|InductorError|LoweringException|CompileError\")`，或拆成独立 key 分别计数（对 agent 归因更有用）。作者已在 PR 描述自述此项，合并前改一行成本极低。",
+                "createdAt": "2026-12-15T09:40:49+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1560,
+            "title": "[feat] 在每次 DistMuon 更新后释放设备缓冲，降低训练显存峰值",
+            "author": "NoGood",
+            "mergedAt": "2026-12-16T15:40:50+08:00",
+            "lines": 221,
+            "reviews": 3,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "xuyujun",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1560",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/patches/torchtitan/distributed/flex_shard/_optimizer_reshard_runtime.py:50",
+                "body": "[P2] `reserve_buffers()` 直接调用 `original_reserve` 导致初始缓冲仍在 `transfer_stream` 上分配，与上游 `#5677` 核心设计偏离，会造成 `reserved` 显存滞留和初始化瞬时峰值 1. **跨流缓存池滞留**：TorchTitan 0.4.0 原生 `original_reserve` 会进入 `with device_handle.stream(context.transfer_stream):` 分配 2 个 pipeline slot 的 `storage_exchange`、`compute_exchange`、`storage_scratch`。在 `original_reserve` 返回后调用 `_resize_scratch(self, allocate=False)` 释放时，这些块归还到的是 `transfer_stream` 私有空闲池；而后续 `run()` 是在 `caller` 流上执行 `resize_(size)`，无法复用 `transfer_stream` 池里的空闲块，会导致这部分显存长期滞留在 `reserved` 池中（上游 `pytorch/torchtitan#5677` 明确说明 *\"Dropping scratch allocated on the transfer stream does not let the caller stream reuse its cached blocks\"* 并移除了 `transfer_stream` 下的预分配）。当前 PR 仅汇报了 `allocated` 峰值，建议一并核对 `reserved` 峰值。 2. **初始化/重规划瞬时峰值**：`original_reserve` 期间所有 slot 缓冲同时存在，直到末尾才统一 `resize_(0)`；上游 `#5677` 是在 `_reserve_tensor` 中逐张量准备容量并立即 `resize_(0)`。 **建议**：在保留 `_BufferSlot.reserve` 现有签名以兼容 `LocalPrefetchRuntime`（`cpu_offload_muon.py`）的前提下，对 `type(self) is _BucketedRedistributionRuntime` 路径改为在 `caller` 流上逐张量准备容量并立即 `resize_(0)`，避免切入 `transfer_stream` 分配，并补充 `reserved` 峰值对比数据。",
+                "createdAt": "2026-12-15T19:52:57+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/patches/torchtitan/distributed/flex_shard/_optimizer_reshard_runtime.py:4",
+                "body": "[P3] 临时补丁头注释格式对齐与 `run()` 返回值透传 1. 同级 `torchtitan_npu/patches/torchtitan/README.md` 约定补丁文件首行使用 `# Pending upstream PR: https://github.com/pytorch/torchtitan/pull/NNNN` 以配合盘点 `grep` 命令，当前文件使用 `# Upstream-PR:` 会被该校验漏检，建议按 `README.md` 规范统一（或同步调整 `README.md` 校验规则）。 2. 下方 L60 的 `run()` 包装建议保存 `result = original_run(self, *args, **kwargs)` 并在 `_resize_scratch(self, allocate=False)` 后 `return result`，以透传原方法返回值。",
+                "createdAt": "2026-12-15T19:52:58+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "zzyyjj012",
+                "path": "torchtitan_npu/patches/torchtitan/distributed/flex_shard/_optimizer_reshard_runtime.py",
+                "body": "再确认一下是否完整复现上游的功能",
+                "createdAt": "2026-12-15T20:07:16+08:00"
+              }
+            ]
+          },
           {
             "id": 1494,
             "title": "[docs] 更新首页训练配方、架构导航与性能基准",
@@ -192648,12 +193204,12 @@
             "rated_prs": 28,
             "poor_prs": 0,
             "excellent_prs": 2,
-            "review_comments": 900,
+            "review_comments": 911,
             "scored_prs": 114,
             "scored_poor": 15,
             "scored_excellent": 8,
-            "nonstandard_prs": 81,
-            "review_prs": 257
+            "nonstandard_prs": 83,
+            "review_prs": 259
           },
           {
             "name": "Messi8",
@@ -192663,12 +193219,12 @@
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 404,
+            "review_comments": 405,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
             "nonstandard_prs": 0,
-            "review_prs": 186
+            "review_prs": 187
           },
           {
             "name": "depeng1994",
@@ -192708,18 +193264,18 @@
             "rated_prs": 16,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 128,
+            "review_comments": 130,
             "scored_prs": 22,
             "scored_poor": 1,
             "scored_excellent": 3,
             "nonstandard_prs": 46,
-            "review_prs": 43
+            "review_prs": 44
           },
           {
             "name": "hitwdy",
-            "submit_prs": 60,
-            "submit_lines": 75935,
-            "received_reviews": 296,
+            "submit_prs": 61,
+            "submit_lines": 76876,
+            "received_reviews": 308,
             "rated_prs": 27,
             "poor_prs": 0,
             "excellent_prs": 3,
@@ -192753,12 +193309,12 @@
             "rated_prs": 9,
             "poor_prs": 0,
             "excellent_prs": 1,
-            "review_comments": 120,
+            "review_comments": 121,
             "scored_prs": 14,
             "scored_poor": 0,
             "scored_excellent": 2,
             "nonstandard_prs": 63,
-            "review_prs": 56
+            "review_prs": 57
           },
           {
             "name": "zhuofanshen",
@@ -193017,9 +193573,9 @@
           },
           {
             "name": "NoGood",
-            "submit_prs": 10,
-            "submit_lines": 7086,
-            "received_reviews": 41,
+            "submit_prs": 11,
+            "submit_lines": 7307,
+            "received_reviews": 44,
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
@@ -194097,14 +194653,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -207066,14 +207622,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       }
@@ -207160,15 +207716,154 @@
           ]
         },
         "metrics": {
-          "mergedPrs": 940,
-          "lines": 1390177,
-          "reviewComments": 3614,
+          "mergedPrs": 942,
+          "lines": 1391339,
+          "reviewComments": 3629,
           "ratedPrs": 469,
           "averageScore": 3.01,
           "poorPrs": 37,
           "excellentPrs": 72
         },
         "prs": [
+          {
+            "id": 1415,
+            "title": "[feat][agent] (8/10) add training graph optimization skill",
+            "author": "hitwdy",
+            "mergedAt": "2026-12-16T18:12:57+08:00",
+            "lines": 941,
+            "reviews": 12,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "xuyujun",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1415",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/references/compiler-diagnosis.md:27",
+                "body": "一般(S2): 【文档同步】这一行把 `npugraph_ex` 和 aclgraph 合并成“只支持推理、不支持反向 capture”，但本仓 GraphTrainer 的 ACLGraph 已在前反向 joint FX 图上做分段捕获：`docs/feature_guides/dsv4_aclgraph_implementation.md:3` 描述前反向联合图，`:125` 有 A3 8 卡 100 步验证，`tests/integration_tests/deepseek_v4.py:174` 的 `dsv4_aclgraph_ep4_fsdp4` 也启用 `mutation-functionalization+aclgraph`，运行时用 `torch_npu.npu.NPUGraph()`。按这行读，agent 会把 ACLGraph 当成推理专用而跳过这条已支持的训练路径；`SKILL.md:33` 也只把限制归给 `npugraph_ex`，两处对不上。建议拆成两行：`npugraph_ex` 保留官方推理限制，aclgraph 单列并写明本仓支持前反向、链接 `docs/feature_guides/dsv4_aclgraph_implementation.md`。 问题编号：R1415-001 <!-- pilot-issue:814:1 --> <!-- pilot-review:83d64e68f4f54d2980b32145ef447832:aaf399671cfd2b2c1aaa38b3 --> 审查版本：`d215ce57f88a99e36516502e0dc12fda745d4365`",
+                "createdAt": "2026-11-28T18:07:25+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/scripts/compile_evidence.py:108",
+                "body": "[P1] `compile_evidence.py` 忽略 `checkpoint_step`，续训场景下 warmup / 稳态 / 重编译统计全面错位 `.agents/plugins/model-training-tuner/scripts/tuner/training_entry.py:269, 357-358` 定义测量窗口起点为 `first_measured = spec[\"workload\"][\"checkpoint_step\"] + spec[\"measurement\"][\"warmup_steps\"] + 1`，训练步号从 `checkpoint_step + 1` 起步。当前本脚本仅读取 `warmup_steps` 而忽略 `checkpoint_step`，在 `checkpoint_step > 0`（tuner 正式对照的常见模式，如从 `step-100` 续训、`warmup_steps=5`）时会触发四处偏差： 1. `timing()` 中 `step > warmup_steps` 会把所有冷编译预热步（如 step 101）混入 `measured`，污染 `steady_median_seconds`； 2. `rank_summary()` 中 `recompiles_after_warmup`（`event[\"step\"] > warmup_steps`）会把首步正常编译误判为「预热后重编译」； 3. `warm` 条件 `0 < step <= warmup_steps` 永远为空，导致 `warmup_overhead_seconds` 恒为 `None`； 4. `first_measured_step` 输出 `warmup_steps + 1`，与 `training_entry.py` 判定的 `compile_stable` 测量窗口不一致。 **建议**：同时从 `contract.json`（`spec.workload.checkpoint_step`）或 `metrics[\"workload\"][\"checkpoint_step\"]` 解析 `checkpoint_step`（默认 `0`），令 `warmup_end = checkpoint_step + warmup_steps`、`first_measured_step = warmup_end + 1`，相应将 `warm` 改为 `checkpoint_step < step <= warmup_end`，`measured` 与 `recompiles_after_warmup` 改为 `step > warmup_end`。",
+                "createdAt": "2026-12-14T22:36:29+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/references/compiler-diagnosis.md:114",
+                "body": "[P2] `torchtitan_npu/models/common/metadata_extension.py` 在 `0.3.0` 分支不存在 本行引用的 `torchtitan_npu/models/common/metadata_extension.py` 在目标分支 `0.3.0` 中不存在。当前 `0.3.0` 仓内 `register_dataclass` 的实际实现位于 `torchtitan_npu/models/deepseek_v4/metadata.py` 与 `torchtitan_npu/models/deepseek_v4/aclgraph_metadata.py`。 **建议**：更正为 `0.3.0` 实际存在的文件路径，避免 Agent 按指引查空路径。",
+                "createdAt": "2026-12-14T22:36:30+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/scripts/compile_evidence.py:178",
+                "body": "[P2] 与文档口径不一致：文档要求以 `runtime_config-rank*.json` 为准，而脚本仅读 `effective_config-rank*.json` `tuner/training_entry.py:238-239` 同时写入解析期配置 `effective_config-rank{rank}.json` 与 Trainer 构建及 override 生效后的 `runtime_config-rank{rank}.json`。`SKILL.md:58` 与 `references/compiler-diagnosis.md:37` 均明确要求「以运行后的 `runtime_config-rank*.json` 中解析后的 `compile.*` 为准」，但此处仅读取 `effective_config-rank{rank}.json`。当构建期逻辑（如 CP 场景自动跳过编译）改写 `compile.*` 时，汇总结果将无法反映实际生效配置。 **建议**：补充读取 `runtime_config-rank{rank}.json` 中的 `compile.*`（并列输出或优先采用 runtime 配置并与 parsed 对照），使脚本与文档口径一致。",
+                "createdAt": "2026-12-14T22:36:32+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/references/compiler-diagnosis.md:143",
+                "body": "[P1] 历史意见未闭环：仍将 `npugraph_ex` 与 `aclgraph` 合并标为「推理场景、不支持反向」，且 L160 漏链 ACLGraph 指南 本仓 `docs/feature_guides/dsv4_aclgraph_implementation.md` 已实现并验证 GraphTrainer 前反向 joint FX 图上的 `mutation-functionalization+aclgraph` 分段捕获（`PP=1`、`CP=1`、无 MTP/Auto Overlap）。当前本行仍将 `npugraph_ex` 与 `aclgraph` 合并为一行并写「要求完整训练捕获的候选先判为当前版本不适用」，既会误导 Agent 跳过本仓已支持的训练路径，也与 PR 描述第 2、3 点自相矛盾。 **建议**：将本行拆为两行——`npugraph_ex` 保留官方推理限制；`GraphTrainer ACLGraph` 单列说明本仓前反向分段捕获能力与限制，并在 L160 的目标仓文档清单补上 `docs/feature_guides/dsv4_aclgraph_implementation.md` 链接。",
+                "createdAt": "2026-12-14T22:57:55+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/scripts/compile_evidence.py:213",
+                "body": "[P2] rank 证据缺失或损坏时仍报告 `all_compile_stable=true` 与 `settings_identical_across_ranks=true` 脚本在 L169-213 仅扫描实际存在的 `metrics-rank*.json`，未校验 `world_size` 及 `0..world_size-1` 的完整性（对比主流程 `tuner/session.py:214-215` 与 `tuner/progress.py:32-36`）： 1. 当 `world_size=2` 但缺少 `metrics-rank1.json` 时，仅读取 rank 0 仍输出 `all_compile_stable=true`、`settings_identical_across_ranks=true`、`ranks_with_errors=[]`； 2. 当 `metrics-rank1.json` 损坏时，L179-181 跳过写入 `compile_stable` 与 `settings`，随后 L196 的 `if \"compile_stable\" in rank` 直接滤除损坏 rank，上述两项布尔汇总仍误报 `true`。 **建议**：参照 `tuner/session.py:214-215` 核对预期 `world_size` 与缺失 rank（以及损坏 rank），存在缺失或错误 rank 时显式报告 `missing_ranks` / `all_ranks_observed=false`，并将 `all_compile_stable` 与 `settings_identical_across_ranks` 置为 `false` 或 `None`。",
+                "createdAt": "2026-12-14T22:57:56+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/references/compiler-diagnosis.md:48",
+                "body": "[P2] `run_train_multinodes.sh` 已默认导出 `TORCHINDUCTOR_NPU_BACKEND=ascendc`，此处描述与源码不符 本行写「`run_train.sh` 默认设置，`run_train_multinodes.sh` 不设置，多机任务在每个节点显式导出」；但 `0.3.0` 源码 `scripts/run_train_multinodes.sh:33` 实际已默认设置 `export TORCHINDUCTOR_NPU_BACKEND=\"${TORCHINDUCTOR_NPU_BACKEND:-ascendc}\"`（与 `scripts/run_train.sh:26` 一致）。 **建议**：修正为「`run_train.sh` 与 `run_train_multinodes.sh` 均默认设置；直接通过自定义入口/裸 `torchrun` 启动时须在 `import torch` 前显式导出」。",
+                "createdAt": "2026-12-14T22:57:58+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/scripts/compile_evidence.py:57",
+                "body": "[P2] `unique_graphs` 增长不等同于重编译，首次捕获与新路径首次触发也会增长 `training_entry.py:274, 310` 记录的是 Dynamo `counters[\"stats\"][\"unique_graphs\"]`。此处 `recompiles()` 直接把相邻采样点 `graphs > previous` 的增量命名为 `recompiles`：首步冷捕获（如 `(0, 0) → (1, N)`）及后续首次走到新分支/周期性路径都会使 `unique_graphs` 增长，并不等同于已有帧的 guard 失效重编译（`dynamic-validation.md:20` 的「计数增加的 step 就是发生重编译的位置」同理不够准确）。 **建议**：将字段或说明区分为 `graph_additions` /「新增图捕获事件」（并排除首步初始捕获或标注首次捕获），真实重编译需结合日志 `Recompiling function` 或 `counters[\"recompiles\"]` 确认。",
+                "createdAt": "2026-12-14T22:57:59+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/SKILL.md:31",
+                "body": "[P2] 指向尚未合入兄弟技能的 6 处相对链接建议补充过渡期降级说明 当前 `SKILL.md:31, 32, 44, 93, 113` 与 `references/compiler-diagnosis.md:129` 引用的 `train-debugging`（`runtime-debugging.md` / `precision-debugging.md`）与 `train-parallel-tuning/SKILL.md` 在当前 `0.3.0` 分支均尚未合入。 **建议**：仿照 PR `#1413`（`train-memory-recompute-tuning`）的做法，在对应引用旁补充简短的过渡期降级说明（目标文件尚未合入时，保留现有日志/逐张量排查步骤并标注依赖缺失，不自行臆测排障或并行调整流程）。",
+                "createdAt": "2026-12-14T22:58:00+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/scripts/compile_evidence.py:382",
+                "body": "[P3] 建议在 `tests/unit_tests/tooling/` 为 `compile_evidence.py` 补充最小回归单测 仓内 `tests/unit_tests/tooling/` 已有同类技能离线脚本单测（如 `test_memory_snapshot_analysis.py`、`test_training_log_visualization.py`）。本脚本包含 `checkpoint_step` + `warmup_steps` 窗口核算、全 rank 完整性、配置一致性与日志截断扫描逻辑，建议补充离线单测防回归。",
+                "createdAt": "2026-12-14T22:58:02+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "zhaowei1936",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/scripts/compile_evidence.py:74",
+                "body": "`.../train-graph-optimization/scripts/compile_evidence.py:74`、`:101`、`:208` — 以 `step > warmup_steps` 划定测量窗口，漏掉了 tuner 契约里的 `workload.checkpoint_step` - 证据：脚本三处都只拿 `warmup_steps` 当起点 ```python measured = [seconds for step, seconds in rows if step > warmup_steps] # :74 \"recompiles_after_warmup\": sum(event[\"step\"] > warmup_steps for event in events) # :101 \"first_measured_step\": warmup_steps + 1 # :208 ``` 而同一插件的 wrapper 与证据层用的是 `checkpoint_step + warmup_steps + 1`： ```python first_measured = spec[\"workload\"][\"checkpoint_step\"] + spec[\"measurement\"][\"warmup_steps\"] + 1 # tuner/training_entry.py:357 def compile_window_stable(counts, first_measured): # tuner/training_entry.py:111 window = [count for step, count in counts if step >= first_measured - 1] start = spec[\"workload\"][\"checkpoint_step\"] + spec[\"measurement\"][\"warmup_steps\"] + 1 # tuner/evidence.py:103 ``` - 影响：`checkpoint_step > 0` 的续训运行（本技能第 4 步明确要求覆盖 checkpoint resume，tuner 也支持并要求 `initial_load_path`）会得到 4 个错误数字：窗口起点少算 `checkpoint_step` 步 → resume 预热段的重编译被算进 `recompiles_after_warmup`（会误判「测量窗口内仍有重编译」，按 `SKILL.md:107` 直接判该运行不能作为稳态证据）、`steady_median_seconds` 混入预热步、`first_measured_step` 报错、`warmup_overhead_seconds` 因 `len(warm) == warmup_steps` 永远不成立而恒为 `null`（静默丢诊断）。 - 实测复现（构造 fixture：`warmup_steps=2`、`checkpoint_step=5`、steps 6–15、`compile_counts=[[5,0],[6,3],[7,3],[8,3],[9,5],…]`）： ```text \"first_measured_step\": 3, # 应为 8（5+2+1） \"recompiles_after_warmup\": 2, # 应为 1（step 6 属于 resume 预热） \"warmup_overhead_seconds\": null, # 续训时恒为 null \"steady_median_seconds\": 20.5 # 含 step 6–7 的预热样本 ``` - 建议：把窗口起点算成一个值并全程传参，`checkpoint_step` 在 `contract.json` 的 `spec.workload` 与 `metrics-rank*.json` 的 `workload` 里都有： ```python def resolve_first_measured(run_dir: Path) -> tuple[int, str]: errors: list[str] = [] contract = read_json(run_dir / \"contract.json\", errors) spec = contract.get(\"spec\") if contract else None spec = spec if isinstance(spec, dict) else {} measurement = spec.get(\"measurement\") if isinstance(spec.get(\"measurement\"), dict) else {} workload = spec.get(\"workload\") if isinstance(spec.get(\"workload\"), dict) else {} warmup, checkpoint = measurement.get(\"warmup_steps\"), workload.get(\"checkpoint_step\", 0) if isinstance(warmup, int) and warmup >= 0: base = checkpoint if isinstance(checkpoint, int) and checkpoint > 0 else 0 return base + warmup + 1, \"contract.json:spec.workload.checkpoint_step + spec.measurement.warmup_steps\" return 11, \"default (contract.json has no warmup_steps)\" ``` 随后把 `timing()` / `rank_summary()` 的 `step > warmup_steps` 改成 `step >= first_measured`，`warm` 改成 `first_measured - warmup <= step < first_measured`，并把 `first_measured_step` 直接输出该值（`checkpoint_step=0` 时与现行为完全等价）。",
+                "createdAt": "2026-12-15T09:38:11+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "zhaowei1936",
+                "path": ".agents/plugins/model-training-tuner/skills/train-graph-optimization/scripts/compile_evidence.py:24",
+                "body": "`compile_evidence.py:24` — `backend_failed` 只匹配 `BackendCompilerFailed`，漏掉 Inductor 侧同一层的其他签名 - 证据：`\"backend_failed\": re.compile(r\"BackendCompilerFailed\", re.IGNORECASE)`；而 `SKILL.md:80` 要求把「backend/lowering 失败」定位到 `BackendCompilerFailed`/unsupported op/fake-meta 不完整。Inductor 常见失败是 `InductorError`、`LoweringException`、`CompileError`，命中不了。 - 建议：`re.compile(r\"BackendCompilerFailed|InductorError|LoweringException|CompileError\")`，或拆成独立 key 分别计数（对 agent 归因更有用）。作者已在 PR 描述自述此项，合并前改一行成本极低。",
+                "createdAt": "2026-12-15T09:40:49+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1560,
+            "title": "[feat] 在每次 DistMuon 更新后释放设备缓冲，降低训练显存峰值",
+            "author": "NoGood",
+            "mergedAt": "2026-12-16T15:40:50+08:00",
+            "lines": 221,
+            "reviews": 3,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "xuyujun",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1560",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/patches/torchtitan/distributed/flex_shard/_optimizer_reshard_runtime.py:50",
+                "body": "[P2] `reserve_buffers()` 直接调用 `original_reserve` 导致初始缓冲仍在 `transfer_stream` 上分配，与上游 `#5677` 核心设计偏离，会造成 `reserved` 显存滞留和初始化瞬时峰值 1. **跨流缓存池滞留**：TorchTitan 0.4.0 原生 `original_reserve` 会进入 `with device_handle.stream(context.transfer_stream):` 分配 2 个 pipeline slot 的 `storage_exchange`、`compute_exchange`、`storage_scratch`。在 `original_reserve` 返回后调用 `_resize_scratch(self, allocate=False)` 释放时，这些块归还到的是 `transfer_stream` 私有空闲池；而后续 `run()` 是在 `caller` 流上执行 `resize_(size)`，无法复用 `transfer_stream` 池里的空闲块，会导致这部分显存长期滞留在 `reserved` 池中（上游 `pytorch/torchtitan#5677` 明确说明 *\"Dropping scratch allocated on the transfer stream does not let the caller stream reuse its cached blocks\"* 并移除了 `transfer_stream` 下的预分配）。当前 PR 仅汇报了 `allocated` 峰值，建议一并核对 `reserved` 峰值。 2. **初始化/重规划瞬时峰值**：`original_reserve` 期间所有 slot 缓冲同时存在，直到末尾才统一 `resize_(0)`；上游 `#5677` 是在 `_reserve_tensor` 中逐张量准备容量并立即 `resize_(0)`。 **建议**：在保留 `_BufferSlot.reserve` 现有签名以兼容 `LocalPrefetchRuntime`（`cpu_offload_muon.py`）的前提下，对 `type(self) is _BucketedRedistributionRuntime` 路径改为在 `caller` 流上逐张量准备容量并立即 `resize_(0)`，避免切入 `transfer_stream` 分配，并补充 `reserved` 峰值对比数据。",
+                "createdAt": "2026-12-15T19:52:57+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "xuyujun",
+                "path": "torchtitan_npu/patches/torchtitan/distributed/flex_shard/_optimizer_reshard_runtime.py:4",
+                "body": "[P3] 临时补丁头注释格式对齐与 `run()` 返回值透传 1. 同级 `torchtitan_npu/patches/torchtitan/README.md` 约定补丁文件首行使用 `# Pending upstream PR: https://github.com/pytorch/torchtitan/pull/NNNN` 以配合盘点 `grep` 命令，当前文件使用 `# Upstream-PR:` 会被该校验漏检，建议按 `README.md` 规范统一（或同步调整 `README.md` 校验规则）。 2. 下方 L60 的 `run()` 包装建议保存 `result = original_run(self, *args, **kwargs)` 并在 `_resize_scratch(self, allocate=False)` 后 `return result`，以透传原方法返回值。",
+                "createdAt": "2026-12-15T19:52:58+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "zzyyjj012",
+                "path": "torchtitan_npu/patches/torchtitan/distributed/flex_shard/_optimizer_reshard_runtime.py",
+                "body": "再确认一下是否完整复现上游的功能",
+                "createdAt": "2026-12-15T20:07:16+08:00"
+              }
+            ]
+          },
           {
             "id": 1494,
             "title": "[docs] 更新首页训练配方、架构导航与性能基准",
@@ -251836,12 +252531,12 @@
             "rated_prs": 48,
             "poor_prs": 0,
             "excellent_prs": 7,
-            "review_comments": 1182,
+            "review_comments": 1193,
             "scored_prs": 168,
             "scored_poor": 19,
             "scored_excellent": 21,
-            "nonstandard_prs": 99,
-            "review_prs": 349
+            "nonstandard_prs": 101,
+            "review_prs": 351
           },
           {
             "name": "lrwei0709",
@@ -251881,12 +252576,12 @@
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 404,
+            "review_comments": 405,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
             "nonstandard_prs": 0,
-            "review_prs": 186
+            "review_prs": 187
           },
           {
             "name": "panchao-gitcode",
@@ -251911,18 +252606,18 @@
             "rated_prs": 24,
             "poor_prs": 1,
             "excellent_prs": 0,
-            "review_comments": 144,
+            "review_comments": 146,
             "scored_prs": 40,
             "scored_poor": 1,
             "scored_excellent": 7,
             "nonstandard_prs": 54,
-            "review_prs": 57
+            "review_prs": 58
           },
           {
             "name": "hitwdy",
-            "submit_prs": 94,
-            "submit_lines": 96460,
-            "received_reviews": 381,
+            "submit_prs": 95,
+            "submit_lines": 97401,
+            "received_reviews": 393,
             "rated_prs": 55,
             "poor_prs": 0,
             "excellent_prs": 11,
@@ -251941,12 +252636,12 @@
             "rated_prs": 18,
             "poor_prs": 0,
             "excellent_prs": 4,
-            "review_comments": 155,
+            "review_comments": 156,
             "scored_prs": 14,
             "scored_poor": 0,
             "scored_excellent": 2,
             "nonstandard_prs": 76,
-            "review_prs": 66
+            "review_prs": 67
           },
           {
             "name": "mystri",
@@ -252295,9 +252990,9 @@
           },
           {
             "name": "NoGood",
-            "submit_prs": 10,
-            "submit_lines": 7086,
-            "received_reviews": 41,
+            "submit_prs": 11,
+            "submit_lines": 7307,
+            "received_reviews": 44,
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
@@ -253540,14 +254235,14 @@
           }
         ],
         "lastSync": {
-          "id": 190,
+          "id": 191,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-16T00:00:05.590758+08:00",
-          "finished_at": "2026-12-16T00:00:57.787898+08:00",
-          "window_start": "2026-12-15T00:00:00+08:00",
-          "window_end": "2026-12-16T00:00:00+08:00",
+          "started_at": "2026-12-17T00:00:05.695895+08:00",
+          "finished_at": "2026-12-17T00:00:19.578010+08:00",
+          "window_start": "2026-12-16T00:00:00+08:00",
+          "window_end": "2026-12-17T00:00:00+08:00",
           "status": "success",
-          "pr_count": 8,
+          "pr_count": 2,
           "error": null
         }
       }
