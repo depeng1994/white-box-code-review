@@ -159,15 +159,67 @@
           ]
         },
         "metrics": {
-          "mergedPrs": 31,
-          "lines": 18323,
-          "reviewComments": 193,
+          "mergedPrs": 32,
+          "lines": 18850,
+          "reviewComments": 198,
           "ratedPrs": 11,
           "averageScore": 2.82,
           "poorPrs": 3,
           "excellentPrs": 1
         },
         "prs": [
+          {
+            "id": 1609,
+            "title": "[feat] Add DeepSeek-V4 block_compile, compressor compile support and A5 FP8 recipe",
+            "author": "xuyujun",
+            "mergedAt": "2026-12-20T13:25:45+08:00",
+            "lines": 527,
+            "reviews": 5,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "zhaowei1936",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1609",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/models/deepseek_v4/test_compressor.py:5",
+                "body": "**缺少精度验证结果** 本 PR 修改了可能影响数值结果的代码路径，但 PR 描述中没有看到精度验证结果及精度是否正常的说明。 请参考 [精度对齐开发指南](../blob/master/docs/developer_guides/numerical_alignment.md) 完成精度验证， 并将验证结果（对齐目标、指标数值、是否满足阈值）写入 PR 描述。 问题编号：R1609-001 <!-- pilot-issue:1006:1 --> <!-- pilot-review:8de1fedfc1244c5e91998973c22ee916:c6754c4f187f99ef7eb5747f --> 审查版本：`f8d15605eda38fc3515cb808359131a00a602c49`",
+                "createdAt": "2026-12-18T10:38:35+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/override/deepseek_v4/compressor/ascendc.py:138",
+                "body": "实际位置是 `torchtitan_npu/override/deepseek_v4/compressor/ascendc.py:138-148`。编译态下 `_compress` 直接跳过 `cu_seqlens` 的末尾重复槽去重和对齐/正长度校验，使同一个 `AscCompressor` 在 eager 与 `torch.compile` 下分派不同：CPU 实测（mock 融合核）中，eager 对含不完整文档的 `cu_seqlens=[0,3,8]` 回退上游算术且不调用融合核，编译态 `torch.compile(..., fullgraph=True)` 却调用融合核并传入 `[0,3,8]`/`seqused=[3,5]`，输出与 eager 不一致；对重复末尾边界 `[0,4,8,8,8]`，eager 去重为 `[0,4,8]`，编译态原样传入 `[4,4,0,0]`，违反 `require_document_alignment` 的正长度约束。docstring 声称编译态消费“pre-validated boundaries”，但这条显式 `cu_seqlens` 分支并未校验。建议只让已校验的 `DeepSeekV4Metadata.q.cu_seqlens` 快速路径进入融合核；编译态显式 `cu_seqlens` 在图外规范化/校验，或明确回退/报错，避免静默改变结果。 级别：一般(S2) 问题编号：R1609-002 <!-- pilot-issue:1006:2 --> <!-- pilot-review:8de1fedfc1244c5e91998973c22ee916:ac35850faed03e3f86d8296c --> 审查版本：`f8d15605eda38fc3515cb808359131a00a602c49`",
+                "createdAt": "2026-12-18T10:38:37+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/models/deepseek_v4/parallelize.py:65",
+                "body": "实际位置是 `torchtitan_npu/models/deepseek_v4/parallelize.py:65-67`。 实际位置是 `torchtitan_npu/override/common/token_dispatcher.py:129-131`（本 PR 在 `parallelize.py:65-67` 新接入）。`eager_all_to_all` 只对 `AllToAllTokenDispatcher` 子类把 `dispatch/combine` 用 `torch.compiler.disable` 移出图，但 V4 的 A5 FP8 配方在 EP>1 时使用的是 `DeepEPTokenDispatcher`/`AscDeepEPTokenDispatcher`（继承 `BaseEPTokenDispatcher`，不是 `AllToAllTokenDispatcher`）。因此在默认非 Round-Robin（数据相关）路由的 V4 DeepEP 配方上开启 `block_compile` 时，会设 `fullgraph=False` 并期望 EP 通信回到 eager，实际 DeepEP 的 dispatch/combine 仍留在 Dynamo/Inductor 图中，按 V4.1 注释所述会出现 traced split size 被固化或运行期 guard 失败。建议扩展 `configure_dispatchers_for_compile` 对 `BaseEPTokenDispatcher` 家族的禁用逻辑，或在 `_apply_compile_v4` 对“非 Round-Robin 路由 + DeepEP”明确拒绝/提示。 级别：一般(S2) 问题编号：R1609-003 <!-- pilot-issue:1006:3 --> <!-- pilot-review:8de1fedfc1244c5e91998973c22ee916:38030f4b077d0ce2207afd1e --> 审查版本：`f8d15605eda38fc3515cb808359131a00a602c49`",
+                "createdAt": "2026-12-18T10:38:39+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/models/deepseek_v4/test_compressor.py:38",
+                "body": "一般(S2): 【文档同步】需要补充或更新文档。 本 PR 的文档同步要求： 本次新增了公开配置字段 `DeepSeekV4Model.Config.block_compile` 与 A5 8 卡 block-FP8 编译 recipe，但权威编译指南 `docs/feature_guides/torch_compile.md` 的 DeepSeek-V4 小节仍只描述 `model.local_compile_regions` 局部编译，支持边界表也未列出按 block 编译入口（V4.1 同样缺失）。`torchtitan_npu_recipes/README.md` 的 MoE router 说明已同步更新，这部分无需再改。 1. `docs/feature_guides/torch_compile.md:27`：在「原生 DeepSeek-V4 局部编译」小节补充按 block 编译入口，说明 `DeepSeekV4Model.Config.block_compile`（`ModelCompileConfig`）、默认使用 Round-Robin 路由的新 recipe `deepseek_v4_flash_43layers_16experts_block_fp8_compile`，以及 `compiles_under_cp` 在 arch22 CP>1 时跳过编译并告警的行为。 2. `docs/feature_guides/torch_compile.md:249`：在「当前支持边界」表新增一行，列出 `model.block_compile` 的激活方式、inductor 下非 Round-Robin 路由时 `fullgraph=False` 的策略，以及它与 `local_compile_regions`、`config.compile` 的关系。 问题编号：R1609-004 <!-- pilot-issue:1006:4 --> <!-- pilot-review:8de1fedfc1244c5e91998973c22ee916:817dea6008f3bf000860e625 --> 审查版本：`f8d15605eda38fc3515cb808359131a00a602c49`",
+                "createdAt": "2026-12-18T10:38:41+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/models/deepseek_v4/parallelize.py:72",
+                "body": "实际位置是 `torchtitan_npu/models/deepseek_v4/parallelize.py:72-74`。 实际位置是 `torchtitan_npu/models/deepseek_v4/parallelize.py:68-74`（base 中 inductor 的 `do_not_emit_runtime_assertions=True` 设置块在此被删除）。问题是：V4 的 inductor 编译不再抑制由 tracing 时专家分布推导的 unbacked-SymInt 运行期断言（base 注释明确写的是 `Eq(u32+..., T*K)`），而 V4.1 的 `_apply_compile_v4_1` 仍保留同一设置并有单测断言保护。影响：默认 `DeepSeekV4Router`（非 Round-Robin）在 `EP>1 + AllToAll` 下仍会编译 block，本次还把非均衡 `DeepEP`/`EP=1` 改为 `fullgraph=True`，这些路径都会在编译图中追踪数据相关的专家计数/切分；当后续 step 的专家分布与首个 tracing step 不同时，可能触发运行期断言失败，而 PR 的 A5 6 步验证只覆盖了 RoundRobin 路由。建议恢复该设置（可与 V4.1 一起放进 `configure_model_compile()`），测试侧用 `monkeypatch.setattr(torch._inductor.config, ...)` 隔离进程级副作用，而不是删除生产设置。 级别：一般(S2) 问题编号：R1609-006 <!-- pilot-issue:1006:6 --> <!-- pilot-review:eefcc2709c5d41ffaaf5ddbd4889eac0:c99575451c9aa8102db6cc83 --> 审查版本：`da4dcb616a3d80fe1b662f2771da0667ea382d90`",
+                "createdAt": "2026-12-18T12:52:06+08:00"
+              }
+            ]
+          },
           {
             "id": 1586,
             "title": "[feat] 新增版本解耦的长训拉起技能 algorithm-training-bringup",
@@ -2131,9 +2183,9 @@
         "contributors": [
           {
             "name": "xuyujun",
-            "submit_prs": 2,
-            "submit_lines": 854,
-            "received_reviews": 1,
+            "submit_prs": 3,
+            "submit_lines": 1381,
+            "received_reviews": 6,
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
@@ -2152,12 +2204,12 @@
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 64,
+            "review_comments": 69,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
             "nonstandard_prs": 0,
-            "review_prs": 21
+            "review_prs": 22
           },
           {
             "name": "zhaowei1936",
@@ -2171,7 +2223,7 @@
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
-            "nonstandard_prs": 7,
+            "nonstandard_prs": 8,
             "review_prs": 6
           },
           {
@@ -2491,12 +2543,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -5834,12 +5886,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -8221,12 +8273,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -11615,12 +11667,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -14057,12 +14109,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -15544,12 +15596,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -17551,12 +17603,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -19213,12 +19265,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -21533,12 +21585,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -22371,12 +22423,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -23516,12 +23568,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -26187,12 +26239,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -29003,12 +29055,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -31500,12 +31552,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -32797,12 +32849,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -34710,12 +34762,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -36710,12 +36762,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -38499,12 +38551,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -39912,12 +39964,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -40502,12 +40554,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -41429,12 +41481,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -42447,12 +42499,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -43306,12 +43358,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -44312,12 +44364,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -45645,12 +45697,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -46266,12 +46318,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -47587,12 +47639,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -49115,12 +49167,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -51089,12 +51141,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -52415,12 +52467,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -53141,12 +53193,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -53994,12 +54046,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -54845,12 +54897,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -55139,12 +55191,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -56018,12 +56070,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -56579,12 +56631,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -57729,12 +57781,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -58322,12 +58374,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -58670,12 +58722,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -59609,12 +59661,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -60064,12 +60116,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -60888,12 +60940,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -61147,12 +61199,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -61426,12 +61478,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -62157,12 +62209,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -62251,15 +62303,67 @@
           ]
         },
         "metrics": {
-          "mergedPrs": 101,
-          "lines": 211997,
-          "reviewComments": 590,
+          "mergedPrs": 102,
+          "lines": 212524,
+          "reviewComments": 595,
           "ratedPrs": 31,
           "averageScore": 2.97,
           "poorPrs": 5,
           "excellentPrs": 4
         },
         "prs": [
+          {
+            "id": 1609,
+            "title": "[feat] Add DeepSeek-V4 block_compile, compressor compile support and A5 FP8 recipe",
+            "author": "xuyujun",
+            "mergedAt": "2026-12-20T13:25:45+08:00",
+            "lines": 527,
+            "reviews": 5,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "zhaowei1936",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1609",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/models/deepseek_v4/test_compressor.py:5",
+                "body": "**缺少精度验证结果** 本 PR 修改了可能影响数值结果的代码路径，但 PR 描述中没有看到精度验证结果及精度是否正常的说明。 请参考 [精度对齐开发指南](../blob/master/docs/developer_guides/numerical_alignment.md) 完成精度验证， 并将验证结果（对齐目标、指标数值、是否满足阈值）写入 PR 描述。 问题编号：R1609-001 <!-- pilot-issue:1006:1 --> <!-- pilot-review:8de1fedfc1244c5e91998973c22ee916:c6754c4f187f99ef7eb5747f --> 审查版本：`f8d15605eda38fc3515cb808359131a00a602c49`",
+                "createdAt": "2026-12-18T10:38:35+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/override/deepseek_v4/compressor/ascendc.py:138",
+                "body": "实际位置是 `torchtitan_npu/override/deepseek_v4/compressor/ascendc.py:138-148`。编译态下 `_compress` 直接跳过 `cu_seqlens` 的末尾重复槽去重和对齐/正长度校验，使同一个 `AscCompressor` 在 eager 与 `torch.compile` 下分派不同：CPU 实测（mock 融合核）中，eager 对含不完整文档的 `cu_seqlens=[0,3,8]` 回退上游算术且不调用融合核，编译态 `torch.compile(..., fullgraph=True)` 却调用融合核并传入 `[0,3,8]`/`seqused=[3,5]`，输出与 eager 不一致；对重复末尾边界 `[0,4,8,8,8]`，eager 去重为 `[0,4,8]`，编译态原样传入 `[4,4,0,0]`，违反 `require_document_alignment` 的正长度约束。docstring 声称编译态消费“pre-validated boundaries”，但这条显式 `cu_seqlens` 分支并未校验。建议只让已校验的 `DeepSeekV4Metadata.q.cu_seqlens` 快速路径进入融合核；编译态显式 `cu_seqlens` 在图外规范化/校验，或明确回退/报错，避免静默改变结果。 级别：一般(S2) 问题编号：R1609-002 <!-- pilot-issue:1006:2 --> <!-- pilot-review:8de1fedfc1244c5e91998973c22ee916:ac35850faed03e3f86d8296c --> 审查版本：`f8d15605eda38fc3515cb808359131a00a602c49`",
+                "createdAt": "2026-12-18T10:38:37+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/models/deepseek_v4/parallelize.py:65",
+                "body": "实际位置是 `torchtitan_npu/models/deepseek_v4/parallelize.py:65-67`。 实际位置是 `torchtitan_npu/override/common/token_dispatcher.py:129-131`（本 PR 在 `parallelize.py:65-67` 新接入）。`eager_all_to_all` 只对 `AllToAllTokenDispatcher` 子类把 `dispatch/combine` 用 `torch.compiler.disable` 移出图，但 V4 的 A5 FP8 配方在 EP>1 时使用的是 `DeepEPTokenDispatcher`/`AscDeepEPTokenDispatcher`（继承 `BaseEPTokenDispatcher`，不是 `AllToAllTokenDispatcher`）。因此在默认非 Round-Robin（数据相关）路由的 V4 DeepEP 配方上开启 `block_compile` 时，会设 `fullgraph=False` 并期望 EP 通信回到 eager，实际 DeepEP 的 dispatch/combine 仍留在 Dynamo/Inductor 图中，按 V4.1 注释所述会出现 traced split size 被固化或运行期 guard 失败。建议扩展 `configure_dispatchers_for_compile` 对 `BaseEPTokenDispatcher` 家族的禁用逻辑，或在 `_apply_compile_v4` 对“非 Round-Robin 路由 + DeepEP”明确拒绝/提示。 级别：一般(S2) 问题编号：R1609-003 <!-- pilot-issue:1006:3 --> <!-- pilot-review:8de1fedfc1244c5e91998973c22ee916:38030f4b077d0ce2207afd1e --> 审查版本：`f8d15605eda38fc3515cb808359131a00a602c49`",
+                "createdAt": "2026-12-18T10:38:39+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/models/deepseek_v4/test_compressor.py:38",
+                "body": "一般(S2): 【文档同步】需要补充或更新文档。 本 PR 的文档同步要求： 本次新增了公开配置字段 `DeepSeekV4Model.Config.block_compile` 与 A5 8 卡 block-FP8 编译 recipe，但权威编译指南 `docs/feature_guides/torch_compile.md` 的 DeepSeek-V4 小节仍只描述 `model.local_compile_regions` 局部编译，支持边界表也未列出按 block 编译入口（V4.1 同样缺失）。`torchtitan_npu_recipes/README.md` 的 MoE router 说明已同步更新，这部分无需再改。 1. `docs/feature_guides/torch_compile.md:27`：在「原生 DeepSeek-V4 局部编译」小节补充按 block 编译入口，说明 `DeepSeekV4Model.Config.block_compile`（`ModelCompileConfig`）、默认使用 Round-Robin 路由的新 recipe `deepseek_v4_flash_43layers_16experts_block_fp8_compile`，以及 `compiles_under_cp` 在 arch22 CP>1 时跳过编译并告警的行为。 2. `docs/feature_guides/torch_compile.md:249`：在「当前支持边界」表新增一行，列出 `model.block_compile` 的激活方式、inductor 下非 Round-Robin 路由时 `fullgraph=False` 的策略，以及它与 `local_compile_regions`、`config.compile` 的关系。 问题编号：R1609-004 <!-- pilot-issue:1006:4 --> <!-- pilot-review:8de1fedfc1244c5e91998973c22ee916:817dea6008f3bf000860e625 --> 审查版本：`f8d15605eda38fc3515cb808359131a00a602c49`",
+                "createdAt": "2026-12-18T10:38:41+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/models/deepseek_v4/parallelize.py:72",
+                "body": "实际位置是 `torchtitan_npu/models/deepseek_v4/parallelize.py:72-74`。 实际位置是 `torchtitan_npu/models/deepseek_v4/parallelize.py:68-74`（base 中 inductor 的 `do_not_emit_runtime_assertions=True` 设置块在此被删除）。问题是：V4 的 inductor 编译不再抑制由 tracing 时专家分布推导的 unbacked-SymInt 运行期断言（base 注释明确写的是 `Eq(u32+..., T*K)`），而 V4.1 的 `_apply_compile_v4_1` 仍保留同一设置并有单测断言保护。影响：默认 `DeepSeekV4Router`（非 Round-Robin）在 `EP>1 + AllToAll` 下仍会编译 block，本次还把非均衡 `DeepEP`/`EP=1` 改为 `fullgraph=True`，这些路径都会在编译图中追踪数据相关的专家计数/切分；当后续 step 的专家分布与首个 tracing step 不同时，可能触发运行期断言失败，而 PR 的 A5 6 步验证只覆盖了 RoundRobin 路由。建议恢复该设置（可与 V4.1 一起放进 `configure_model_compile()`），测试侧用 `monkeypatch.setattr(torch._inductor.config, ...)` 隔离进程级副作用，而不是删除生产设置。 级别：一般(S2) 问题编号：R1609-006 <!-- pilot-issue:1006:6 --> <!-- pilot-review:eefcc2709c5d41ffaaf5ddbd4889eac0:c99575451c9aa8102db6cc83 --> 审查版本：`da4dcb616a3d80fe1b662f2771da0667ea382d90`",
+                "createdAt": "2026-12-18T12:52:06+08:00"
+              }
+            ]
+          },
           {
             "id": 1586,
             "title": "[feat] 新增版本解耦的长训拉起技能 algorithm-training-bringup",
@@ -68326,9 +68430,9 @@
         "contributors": [
           {
             "name": "xuyujun",
-            "submit_prs": 6,
-            "submit_lines": 1554,
-            "received_reviews": 8,
+            "submit_prs": 7,
+            "submit_lines": 2081,
+            "received_reviews": 13,
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
@@ -68347,12 +68451,12 @@
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 167,
+            "review_comments": 172,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
             "nonstandard_prs": 0,
-            "review_prs": 58
+            "review_prs": 59
           },
           {
             "name": "zhaowei1936",
@@ -68366,7 +68470,7 @@
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
-            "nonstandard_prs": 24,
+            "nonstandard_prs": 25,
             "review_prs": 16
           },
           {
@@ -68911,12 +69015,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -76076,12 +76180,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -81929,12 +82033,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -90669,12 +90773,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -96949,12 +97053,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -99940,12 +100044,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -104112,12 +104216,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -108151,12 +108255,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -110822,12 +110926,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -112691,12 +112795,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -113693,12 +113797,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -114424,12 +114528,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -114518,15 +114622,67 @@
           ]
         },
         "metrics": {
-          "mergedPrs": 355,
-          "lines": 446370,
-          "reviewComments": 1566,
+          "mergedPrs": 356,
+          "lines": 446897,
+          "reviewComments": 1571,
           "ratedPrs": 80,
           "averageScore": 2.99,
           "poorPrs": 7,
           "excellentPrs": 10
         },
         "prs": [
+          {
+            "id": 1609,
+            "title": "[feat] Add DeepSeek-V4 block_compile, compressor compile support and A5 FP8 recipe",
+            "author": "xuyujun",
+            "mergedAt": "2026-12-20T13:25:45+08:00",
+            "lines": 527,
+            "reviews": 5,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "zhaowei1936",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1609",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/models/deepseek_v4/test_compressor.py:5",
+                "body": "**缺少精度验证结果** 本 PR 修改了可能影响数值结果的代码路径，但 PR 描述中没有看到精度验证结果及精度是否正常的说明。 请参考 [精度对齐开发指南](../blob/master/docs/developer_guides/numerical_alignment.md) 完成精度验证， 并将验证结果（对齐目标、指标数值、是否满足阈值）写入 PR 描述。 问题编号：R1609-001 <!-- pilot-issue:1006:1 --> <!-- pilot-review:8de1fedfc1244c5e91998973c22ee916:c6754c4f187f99ef7eb5747f --> 审查版本：`f8d15605eda38fc3515cb808359131a00a602c49`",
+                "createdAt": "2026-12-18T10:38:35+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/override/deepseek_v4/compressor/ascendc.py:138",
+                "body": "实际位置是 `torchtitan_npu/override/deepseek_v4/compressor/ascendc.py:138-148`。编译态下 `_compress` 直接跳过 `cu_seqlens` 的末尾重复槽去重和对齐/正长度校验，使同一个 `AscCompressor` 在 eager 与 `torch.compile` 下分派不同：CPU 实测（mock 融合核）中，eager 对含不完整文档的 `cu_seqlens=[0,3,8]` 回退上游算术且不调用融合核，编译态 `torch.compile(..., fullgraph=True)` 却调用融合核并传入 `[0,3,8]`/`seqused=[3,5]`，输出与 eager 不一致；对重复末尾边界 `[0,4,8,8,8]`，eager 去重为 `[0,4,8]`，编译态原样传入 `[4,4,0,0]`，违反 `require_document_alignment` 的正长度约束。docstring 声称编译态消费“pre-validated boundaries”，但这条显式 `cu_seqlens` 分支并未校验。建议只让已校验的 `DeepSeekV4Metadata.q.cu_seqlens` 快速路径进入融合核；编译态显式 `cu_seqlens` 在图外规范化/校验，或明确回退/报错，避免静默改变结果。 级别：一般(S2) 问题编号：R1609-002 <!-- pilot-issue:1006:2 --> <!-- pilot-review:8de1fedfc1244c5e91998973c22ee916:ac35850faed03e3f86d8296c --> 审查版本：`f8d15605eda38fc3515cb808359131a00a602c49`",
+                "createdAt": "2026-12-18T10:38:37+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/models/deepseek_v4/parallelize.py:65",
+                "body": "实际位置是 `torchtitan_npu/models/deepseek_v4/parallelize.py:65-67`。 实际位置是 `torchtitan_npu/override/common/token_dispatcher.py:129-131`（本 PR 在 `parallelize.py:65-67` 新接入）。`eager_all_to_all` 只对 `AllToAllTokenDispatcher` 子类把 `dispatch/combine` 用 `torch.compiler.disable` 移出图，但 V4 的 A5 FP8 配方在 EP>1 时使用的是 `DeepEPTokenDispatcher`/`AscDeepEPTokenDispatcher`（继承 `BaseEPTokenDispatcher`，不是 `AllToAllTokenDispatcher`）。因此在默认非 Round-Robin（数据相关）路由的 V4 DeepEP 配方上开启 `block_compile` 时，会设 `fullgraph=False` 并期望 EP 通信回到 eager，实际 DeepEP 的 dispatch/combine 仍留在 Dynamo/Inductor 图中，按 V4.1 注释所述会出现 traced split size 被固化或运行期 guard 失败。建议扩展 `configure_dispatchers_for_compile` 对 `BaseEPTokenDispatcher` 家族的禁用逻辑，或在 `_apply_compile_v4` 对“非 Round-Robin 路由 + DeepEP”明确拒绝/提示。 级别：一般(S2) 问题编号：R1609-003 <!-- pilot-issue:1006:3 --> <!-- pilot-review:8de1fedfc1244c5e91998973c22ee916:38030f4b077d0ce2207afd1e --> 审查版本：`f8d15605eda38fc3515cb808359131a00a602c49`",
+                "createdAt": "2026-12-18T10:38:39+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/models/deepseek_v4/test_compressor.py:38",
+                "body": "一般(S2): 【文档同步】需要补充或更新文档。 本 PR 的文档同步要求： 本次新增了公开配置字段 `DeepSeekV4Model.Config.block_compile` 与 A5 8 卡 block-FP8 编译 recipe，但权威编译指南 `docs/feature_guides/torch_compile.md` 的 DeepSeek-V4 小节仍只描述 `model.local_compile_regions` 局部编译，支持边界表也未列出按 block 编译入口（V4.1 同样缺失）。`torchtitan_npu_recipes/README.md` 的 MoE router 说明已同步更新，这部分无需再改。 1. `docs/feature_guides/torch_compile.md:27`：在「原生 DeepSeek-V4 局部编译」小节补充按 block 编译入口，说明 `DeepSeekV4Model.Config.block_compile`（`ModelCompileConfig`）、默认使用 Round-Robin 路由的新 recipe `deepseek_v4_flash_43layers_16experts_block_fp8_compile`，以及 `compiles_under_cp` 在 arch22 CP>1 时跳过编译并告警的行为。 2. `docs/feature_guides/torch_compile.md:249`：在「当前支持边界」表新增一行，列出 `model.block_compile` 的激活方式、inductor 下非 Round-Robin 路由时 `fullgraph=False` 的策略，以及它与 `local_compile_regions`、`config.compile` 的关系。 问题编号：R1609-004 <!-- pilot-issue:1006:4 --> <!-- pilot-review:8de1fedfc1244c5e91998973c22ee916:817dea6008f3bf000860e625 --> 审查版本：`f8d15605eda38fc3515cb808359131a00a602c49`",
+                "createdAt": "2026-12-18T10:38:41+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/models/deepseek_v4/parallelize.py:72",
+                "body": "实际位置是 `torchtitan_npu/models/deepseek_v4/parallelize.py:72-74`。 实际位置是 `torchtitan_npu/models/deepseek_v4/parallelize.py:68-74`（base 中 inductor 的 `do_not_emit_runtime_assertions=True` 设置块在此被删除）。问题是：V4 的 inductor 编译不再抑制由 tracing 时专家分布推导的 unbacked-SymInt 运行期断言（base 注释明确写的是 `Eq(u32+..., T*K)`），而 V4.1 的 `_apply_compile_v4_1` 仍保留同一设置并有单测断言保护。影响：默认 `DeepSeekV4Router`（非 Round-Robin）在 `EP>1 + AllToAll` 下仍会编译 block，本次还把非均衡 `DeepEP`/`EP=1` 改为 `fullgraph=True`，这些路径都会在编译图中追踪数据相关的专家计数/切分；当后续 step 的专家分布与首个 tracing step 不同时，可能触发运行期断言失败，而 PR 的 A5 6 步验证只覆盖了 RoundRobin 路由。建议恢复该设置（可与 V4.1 一起放进 `configure_model_compile()`），测试侧用 `monkeypatch.setattr(torch._inductor.config, ...)` 隔离进程级副作用，而不是删除生产设置。 级别：一般(S2) 问题编号：R1609-006 <!-- pilot-issue:1006:6 --> <!-- pilot-review:eefcc2709c5d41ffaaf5ddbd4889eac0:c99575451c9aa8102db6cc83 --> 审查版本：`da4dcb616a3d80fe1b662f2771da0667ea382d90`",
+                "createdAt": "2026-12-18T12:52:06+08:00"
+              }
+            ]
+          },
           {
             "id": 1586,
             "title": "[feat] 新增版本解耦的长训拉起技能 algorithm-training-bringup",
@@ -132021,9 +132177,9 @@
         "contributors": [
           {
             "name": "xuyujun",
-            "submit_prs": 31,
-            "submit_lines": 8637,
-            "received_reviews": 31,
+            "submit_prs": 32,
+            "submit_lines": 9164,
+            "received_reviews": 36,
             "rated_prs": 4,
             "poor_prs": 0,
             "excellent_prs": 0,
@@ -132042,12 +132198,12 @@
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 377,
+            "review_comments": 382,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
             "nonstandard_prs": 0,
-            "review_prs": 154
+            "review_prs": 155
           },
           {
             "name": "zhaowei1936",
@@ -132061,7 +132217,7 @@
             "scored_prs": 6,
             "scored_poor": 0,
             "scored_excellent": 2,
-            "nonstandard_prs": 43,
+            "nonstandard_prs": 44,
             "review_prs": 32
           },
           {
@@ -133026,12 +133182,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -150077,12 +150233,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -160284,12 +160440,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -163361,12 +163517,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -163455,15 +163611,67 @@
           ]
         },
         "metrics": {
-          "mergedPrs": 665,
-          "lines": 1129606,
-          "reviewComments": 2889,
+          "mergedPrs": 666,
+          "lines": 1130133,
+          "reviewComments": 2894,
           "ratedPrs": 265,
           "averageScore": 3.0,
           "poorPrs": 28,
           "excellentPrs": 34
         },
         "prs": [
+          {
+            "id": 1609,
+            "title": "[feat] Add DeepSeek-V4 block_compile, compressor compile support and A5 FP8 recipe",
+            "author": "xuyujun",
+            "mergedAt": "2026-12-20T13:25:45+08:00",
+            "lines": 527,
+            "reviews": 5,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "zhaowei1936",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1609",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/models/deepseek_v4/test_compressor.py:5",
+                "body": "**缺少精度验证结果** 本 PR 修改了可能影响数值结果的代码路径，但 PR 描述中没有看到精度验证结果及精度是否正常的说明。 请参考 [精度对齐开发指南](../blob/master/docs/developer_guides/numerical_alignment.md) 完成精度验证， 并将验证结果（对齐目标、指标数值、是否满足阈值）写入 PR 描述。 问题编号：R1609-001 <!-- pilot-issue:1006:1 --> <!-- pilot-review:8de1fedfc1244c5e91998973c22ee916:c6754c4f187f99ef7eb5747f --> 审查版本：`f8d15605eda38fc3515cb808359131a00a602c49`",
+                "createdAt": "2026-12-18T10:38:35+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/override/deepseek_v4/compressor/ascendc.py:138",
+                "body": "实际位置是 `torchtitan_npu/override/deepseek_v4/compressor/ascendc.py:138-148`。编译态下 `_compress` 直接跳过 `cu_seqlens` 的末尾重复槽去重和对齐/正长度校验，使同一个 `AscCompressor` 在 eager 与 `torch.compile` 下分派不同：CPU 实测（mock 融合核）中，eager 对含不完整文档的 `cu_seqlens=[0,3,8]` 回退上游算术且不调用融合核，编译态 `torch.compile(..., fullgraph=True)` 却调用融合核并传入 `[0,3,8]`/`seqused=[3,5]`，输出与 eager 不一致；对重复末尾边界 `[0,4,8,8,8]`，eager 去重为 `[0,4,8]`，编译态原样传入 `[4,4,0,0]`，违反 `require_document_alignment` 的正长度约束。docstring 声称编译态消费“pre-validated boundaries”，但这条显式 `cu_seqlens` 分支并未校验。建议只让已校验的 `DeepSeekV4Metadata.q.cu_seqlens` 快速路径进入融合核；编译态显式 `cu_seqlens` 在图外规范化/校验，或明确回退/报错，避免静默改变结果。 级别：一般(S2) 问题编号：R1609-002 <!-- pilot-issue:1006:2 --> <!-- pilot-review:8de1fedfc1244c5e91998973c22ee916:ac35850faed03e3f86d8296c --> 审查版本：`f8d15605eda38fc3515cb808359131a00a602c49`",
+                "createdAt": "2026-12-18T10:38:37+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/models/deepseek_v4/parallelize.py:65",
+                "body": "实际位置是 `torchtitan_npu/models/deepseek_v4/parallelize.py:65-67`。 实际位置是 `torchtitan_npu/override/common/token_dispatcher.py:129-131`（本 PR 在 `parallelize.py:65-67` 新接入）。`eager_all_to_all` 只对 `AllToAllTokenDispatcher` 子类把 `dispatch/combine` 用 `torch.compiler.disable` 移出图，但 V4 的 A5 FP8 配方在 EP>1 时使用的是 `DeepEPTokenDispatcher`/`AscDeepEPTokenDispatcher`（继承 `BaseEPTokenDispatcher`，不是 `AllToAllTokenDispatcher`）。因此在默认非 Round-Robin（数据相关）路由的 V4 DeepEP 配方上开启 `block_compile` 时，会设 `fullgraph=False` 并期望 EP 通信回到 eager，实际 DeepEP 的 dispatch/combine 仍留在 Dynamo/Inductor 图中，按 V4.1 注释所述会出现 traced split size 被固化或运行期 guard 失败。建议扩展 `configure_dispatchers_for_compile` 对 `BaseEPTokenDispatcher` 家族的禁用逻辑，或在 `_apply_compile_v4` 对“非 Round-Robin 路由 + DeepEP”明确拒绝/提示。 级别：一般(S2) 问题编号：R1609-003 <!-- pilot-issue:1006:3 --> <!-- pilot-review:8de1fedfc1244c5e91998973c22ee916:38030f4b077d0ce2207afd1e --> 审查版本：`f8d15605eda38fc3515cb808359131a00a602c49`",
+                "createdAt": "2026-12-18T10:38:39+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/models/deepseek_v4/test_compressor.py:38",
+                "body": "一般(S2): 【文档同步】需要补充或更新文档。 本 PR 的文档同步要求： 本次新增了公开配置字段 `DeepSeekV4Model.Config.block_compile` 与 A5 8 卡 block-FP8 编译 recipe，但权威编译指南 `docs/feature_guides/torch_compile.md` 的 DeepSeek-V4 小节仍只描述 `model.local_compile_regions` 局部编译，支持边界表也未列出按 block 编译入口（V4.1 同样缺失）。`torchtitan_npu_recipes/README.md` 的 MoE router 说明已同步更新，这部分无需再改。 1. `docs/feature_guides/torch_compile.md:27`：在「原生 DeepSeek-V4 局部编译」小节补充按 block 编译入口，说明 `DeepSeekV4Model.Config.block_compile`（`ModelCompileConfig`）、默认使用 Round-Robin 路由的新 recipe `deepseek_v4_flash_43layers_16experts_block_fp8_compile`，以及 `compiles_under_cp` 在 arch22 CP>1 时跳过编译并告警的行为。 2. `docs/feature_guides/torch_compile.md:249`：在「当前支持边界」表新增一行，列出 `model.block_compile` 的激活方式、inductor 下非 Round-Robin 路由时 `fullgraph=False` 的策略，以及它与 `local_compile_regions`、`config.compile` 的关系。 问题编号：R1609-004 <!-- pilot-issue:1006:4 --> <!-- pilot-review:8de1fedfc1244c5e91998973c22ee916:817dea6008f3bf000860e625 --> 审查版本：`f8d15605eda38fc3515cb808359131a00a602c49`",
+                "createdAt": "2026-12-18T10:38:41+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/models/deepseek_v4/parallelize.py:72",
+                "body": "实际位置是 `torchtitan_npu/models/deepseek_v4/parallelize.py:72-74`。 实际位置是 `torchtitan_npu/models/deepseek_v4/parallelize.py:68-74`（base 中 inductor 的 `do_not_emit_runtime_assertions=True` 设置块在此被删除）。问题是：V4 的 inductor 编译不再抑制由 tracing 时专家分布推导的 unbacked-SymInt 运行期断言（base 注释明确写的是 `Eq(u32+..., T*K)`），而 V4.1 的 `_apply_compile_v4_1` 仍保留同一设置并有单测断言保护。影响：默认 `DeepSeekV4Router`（非 Round-Robin）在 `EP>1 + AllToAll` 下仍会编译 block，本次还把非均衡 `DeepEP`/`EP=1` 改为 `fullgraph=True`，这些路径都会在编译图中追踪数据相关的专家计数/切分；当后续 step 的专家分布与首个 tracing step 不同时，可能触发运行期断言失败，而 PR 的 A5 6 步验证只覆盖了 RoundRobin 路由。建议恢复该设置（可与 V4.1 一起放进 `configure_model_compile()`），测试侧用 `monkeypatch.setattr(torch._inductor.config, ...)` 隔离进程级副作用，而不是删除生产设置。 级别：一般(S2) 问题编号：R1609-006 <!-- pilot-issue:1006:6 --> <!-- pilot-review:eefcc2709c5d41ffaaf5ddbd4889eac0:c99575451c9aa8102db6cc83 --> 审查版本：`da4dcb616a3d80fe1b662f2771da0667ea382d90`",
+                "createdAt": "2026-12-18T12:52:06+08:00"
+              }
+            ]
+          },
           {
             "id": 1586,
             "title": "[feat] 新增版本解耦的长训拉起技能 algorithm-training-bringup",
@@ -196854,9 +197062,9 @@
         "contributors": [
           {
             "name": "xuyujun",
-            "submit_prs": 63,
-            "submit_lines": 268878,
-            "received_reviews": 75,
+            "submit_prs": 64,
+            "submit_lines": 269405,
+            "received_reviews": 80,
             "rated_prs": 28,
             "poor_prs": 0,
             "excellent_prs": 2,
@@ -196875,12 +197083,12 @@
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 434,
+            "review_comments": 439,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
             "nonstandard_prs": 0,
-            "review_prs": 198
+            "review_prs": 199
           },
           {
             "name": "depeng1994",
@@ -196924,7 +197132,7 @@
             "scored_prs": 22,
             "scored_poor": 1,
             "scored_excellent": 3,
-            "nonstandard_prs": 50,
+            "nonstandard_prs": 51,
             "review_prs": 46
           },
           {
@@ -198324,12 +198532,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -211293,12 +211501,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
@@ -211387,15 +211595,67 @@
           ]
         },
         "metrics": {
-          "mergedPrs": 959,
-          "lines": 1401831,
-          "reviewComments": 3705,
+          "mergedPrs": 960,
+          "lines": 1402358,
+          "reviewComments": 3710,
           "ratedPrs": 475,
           "averageScore": 3.01,
           "poorPrs": 38,
           "excellentPrs": 72
         },
         "prs": [
+          {
+            "id": 1609,
+            "title": "[feat] Add DeepSeek-V4 block_compile, compressor compile support and A5 FP8 recipe",
+            "author": "xuyujun",
+            "mergedAt": "2026-12-20T13:25:45+08:00",
+            "lines": 527,
+            "reviews": 5,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "zhaowei1936",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1609",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/models/deepseek_v4/test_compressor.py:5",
+                "body": "**缺少精度验证结果** 本 PR 修改了可能影响数值结果的代码路径，但 PR 描述中没有看到精度验证结果及精度是否正常的说明。 请参考 [精度对齐开发指南](../blob/master/docs/developer_guides/numerical_alignment.md) 完成精度验证， 并将验证结果（对齐目标、指标数值、是否满足阈值）写入 PR 描述。 问题编号：R1609-001 <!-- pilot-issue:1006:1 --> <!-- pilot-review:8de1fedfc1244c5e91998973c22ee916:c6754c4f187f99ef7eb5747f --> 审查版本：`f8d15605eda38fc3515cb808359131a00a602c49`",
+                "createdAt": "2026-12-18T10:38:35+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/override/deepseek_v4/compressor/ascendc.py:138",
+                "body": "实际位置是 `torchtitan_npu/override/deepseek_v4/compressor/ascendc.py:138-148`。编译态下 `_compress` 直接跳过 `cu_seqlens` 的末尾重复槽去重和对齐/正长度校验，使同一个 `AscCompressor` 在 eager 与 `torch.compile` 下分派不同：CPU 实测（mock 融合核）中，eager 对含不完整文档的 `cu_seqlens=[0,3,8]` 回退上游算术且不调用融合核，编译态 `torch.compile(..., fullgraph=True)` 却调用融合核并传入 `[0,3,8]`/`seqused=[3,5]`，输出与 eager 不一致；对重复末尾边界 `[0,4,8,8,8]`，eager 去重为 `[0,4,8]`，编译态原样传入 `[4,4,0,0]`，违反 `require_document_alignment` 的正长度约束。docstring 声称编译态消费“pre-validated boundaries”，但这条显式 `cu_seqlens` 分支并未校验。建议只让已校验的 `DeepSeekV4Metadata.q.cu_seqlens` 快速路径进入融合核；编译态显式 `cu_seqlens` 在图外规范化/校验，或明确回退/报错，避免静默改变结果。 级别：一般(S2) 问题编号：R1609-002 <!-- pilot-issue:1006:2 --> <!-- pilot-review:8de1fedfc1244c5e91998973c22ee916:ac35850faed03e3f86d8296c --> 审查版本：`f8d15605eda38fc3515cb808359131a00a602c49`",
+                "createdAt": "2026-12-18T10:38:37+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/models/deepseek_v4/parallelize.py:65",
+                "body": "实际位置是 `torchtitan_npu/models/deepseek_v4/parallelize.py:65-67`。 实际位置是 `torchtitan_npu/override/common/token_dispatcher.py:129-131`（本 PR 在 `parallelize.py:65-67` 新接入）。`eager_all_to_all` 只对 `AllToAllTokenDispatcher` 子类把 `dispatch/combine` 用 `torch.compiler.disable` 移出图，但 V4 的 A5 FP8 配方在 EP>1 时使用的是 `DeepEPTokenDispatcher`/`AscDeepEPTokenDispatcher`（继承 `BaseEPTokenDispatcher`，不是 `AllToAllTokenDispatcher`）。因此在默认非 Round-Robin（数据相关）路由的 V4 DeepEP 配方上开启 `block_compile` 时，会设 `fullgraph=False` 并期望 EP 通信回到 eager，实际 DeepEP 的 dispatch/combine 仍留在 Dynamo/Inductor 图中，按 V4.1 注释所述会出现 traced split size 被固化或运行期 guard 失败。建议扩展 `configure_dispatchers_for_compile` 对 `BaseEPTokenDispatcher` 家族的禁用逻辑，或在 `_apply_compile_v4` 对“非 Round-Robin 路由 + DeepEP”明确拒绝/提示。 级别：一般(S2) 问题编号：R1609-003 <!-- pilot-issue:1006:3 --> <!-- pilot-review:8de1fedfc1244c5e91998973c22ee916:38030f4b077d0ce2207afd1e --> 审查版本：`f8d15605eda38fc3515cb808359131a00a602c49`",
+                "createdAt": "2026-12-18T10:38:39+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/models/deepseek_v4/test_compressor.py:38",
+                "body": "一般(S2): 【文档同步】需要补充或更新文档。 本 PR 的文档同步要求： 本次新增了公开配置字段 `DeepSeekV4Model.Config.block_compile` 与 A5 8 卡 block-FP8 编译 recipe，但权威编译指南 `docs/feature_guides/torch_compile.md` 的 DeepSeek-V4 小节仍只描述 `model.local_compile_regions` 局部编译，支持边界表也未列出按 block 编译入口（V4.1 同样缺失）。`torchtitan_npu_recipes/README.md` 的 MoE router 说明已同步更新，这部分无需再改。 1. `docs/feature_guides/torch_compile.md:27`：在「原生 DeepSeek-V4 局部编译」小节补充按 block 编译入口，说明 `DeepSeekV4Model.Config.block_compile`（`ModelCompileConfig`）、默认使用 Round-Robin 路由的新 recipe `deepseek_v4_flash_43layers_16experts_block_fp8_compile`，以及 `compiles_under_cp` 在 arch22 CP>1 时跳过编译并告警的行为。 2. `docs/feature_guides/torch_compile.md:249`：在「当前支持边界」表新增一行，列出 `model.block_compile` 的激活方式、inductor 下非 Round-Robin 路由时 `fullgraph=False` 的策略，以及它与 `local_compile_regions`、`config.compile` 的关系。 问题编号：R1609-004 <!-- pilot-issue:1006:4 --> <!-- pilot-review:8de1fedfc1244c5e91998973c22ee916:817dea6008f3bf000860e625 --> 审查版本：`f8d15605eda38fc3515cb808359131a00a602c49`",
+                "createdAt": "2026-12-18T10:38:41+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/models/deepseek_v4/parallelize.py:72",
+                "body": "实际位置是 `torchtitan_npu/models/deepseek_v4/parallelize.py:72-74`。 实际位置是 `torchtitan_npu/models/deepseek_v4/parallelize.py:68-74`（base 中 inductor 的 `do_not_emit_runtime_assertions=True` 设置块在此被删除）。问题是：V4 的 inductor 编译不再抑制由 tracing 时专家分布推导的 unbacked-SymInt 运行期断言（base 注释明确写的是 `Eq(u32+..., T*K)`），而 V4.1 的 `_apply_compile_v4_1` 仍保留同一设置并有单测断言保护。影响：默认 `DeepSeekV4Router`（非 Round-Robin）在 `EP>1 + AllToAll` 下仍会编译 block，本次还把非均衡 `DeepEP`/`EP=1` 改为 `fullgraph=True`，这些路径都会在编译图中追踪数据相关的专家计数/切分；当后续 step 的专家分布与首个 tracing step 不同时，可能触发运行期断言失败，而 PR 的 A5 6 步验证只覆盖了 RoundRobin 路由。建议恢复该设置（可与 V4.1 一起放进 `configure_model_compile()`），测试侧用 `monkeypatch.setattr(torch._inductor.config, ...)` 隔离进程级副作用，而不是删除生产设置。 级别：一般(S2) 问题编号：R1609-006 <!-- pilot-issue:1006:6 --> <!-- pilot-review:eefcc2709c5d41ffaaf5ddbd4889eac0:c99575451c9aa8102db6cc83 --> 审查版本：`da4dcb616a3d80fe1b662f2771da0667ea382d90`",
+                "createdAt": "2026-12-18T12:52:06+08:00"
+              }
+            ]
+          },
           {
             "id": 1586,
             "title": "[feat] 新增版本解耦的长训拉起技能 algorithm-training-bringup",
@@ -257065,9 +257325,9 @@
         "contributors": [
           {
             "name": "xuyujun",
-            "submit_prs": 90,
-            "submit_lines": 273916,
-            "received_reviews": 82,
+            "submit_prs": 91,
+            "submit_lines": 274443,
+            "received_reviews": 87,
             "rated_prs": 48,
             "poor_prs": 0,
             "excellent_prs": 7,
@@ -257116,12 +257376,12 @@
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 434,
+            "review_comments": 439,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
             "nonstandard_prs": 0,
-            "review_prs": 198
+            "review_prs": 199
           },
           {
             "name": "panchao-gitcode",
@@ -257150,7 +257410,7 @@
             "scored_prs": 40,
             "scored_poor": 1,
             "scored_excellent": 7,
-            "nonstandard_prs": 58,
+            "nonstandard_prs": 59,
             "review_prs": 60
           },
           {
@@ -258790,12 +259050,12 @@
           }
         ],
         "lastSync": {
-          "id": 194,
+          "id": 195,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-20T00:00:06.080297+08:00",
-          "finished_at": "2026-12-20T00:00:19.928862+08:00",
-          "window_start": "2026-12-19T00:00:00+08:00",
-          "window_end": "2026-12-20T00:00:00+08:00",
+          "started_at": "2026-12-21T00:00:05.176072+08:00",
+          "finished_at": "2026-12-21T00:00:16.171280+08:00",
+          "window_start": "2026-12-20T00:00:00+08:00",
+          "window_end": "2026-12-21T00:00:00+08:00",
           "status": "success",
           "pr_count": 1,
           "error": null
