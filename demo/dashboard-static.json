@@ -161,15 +161,145 @@
           ]
         },
         "metrics": {
-          "mergedPrs": 33,
-          "lines": 23115,
-          "reviewComments": 165,
-          "ratedPrs": 17,
-          "averageScore": 3.12,
+          "mergedPrs": 37,
+          "lines": 24049,
+          "reviewComments": 172,
+          "ratedPrs": 19,
+          "averageScore": 3.21,
           "poorPrs": 3,
-          "excellentPrs": 5
+          "excellentPrs": 7
         },
         "prs": [
+          {
+            "id": 1650,
+            "title": "fix(override): keep HostSparse step active after base swap containers initialize",
+            "author": "zhaowei1936",
+            "mergedAt": "2026-12-24T17:39:56+08:00",
+            "lines": 174,
+            "reviews": 1,
+            "score": 4.0,
+            "reviewer": "xuyujun",
+            "level": "优秀",
+            "summary": "【MR评价】评价分数:4, 评价意见：根因定位精准，修复最小且严谨，解决了 PyTorch `Optimizer._patch_step_function()` 污染 dense swap 基类 `__dict__` 导致 HostSparse 稀疏表静默跳过更新的隐蔽缺陷；独立干净子进程回归单测与实卡局部/整网精度验证充分，满足合入要求。 编码规范遵守度：单提交结构清晰、代码风格与注释规范，PR 描述、精度验证表格与 Checklist 完整，CI 门禁全部通过； 代码设计：通过共用的 `_delegate_host_sparse_step` 动态代理保持了 `state_dict`/`load_state_dict` MRO 与 checkpoint 兼容性，同时兼顾运行时 `patch.object` 拦截与 `profile_hook_step` 去重（解包 `__wrapped__`），改动克制且复用性好； DT质量：采用 `run_isolated_python` 在干净进程内复现真实 `_patch_step_function()` 路径，参数化覆盖 `virtual` 与 `swap_optimizer`，同时校验 dense/sparse 逐位一致、`pending_sparse_grad` 清理、动态 patch 拦截与 post-hook 单次触发，隔离性与覆盖度优秀;",
+            "nonstandardReviewer": "",
+            "nonstandardReason": "",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1650",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/override/common/test_swap_optimizer.py:5",
+                "body": "**缺少精度验证结果** 本 PR 修改了可能影响数值结果的代码路径，但 PR 描述中没有看到精度验证结果及精度是否正常的说明。 请参考 [精度对齐开发指南](../blob/master/docs/developer_guides/numerical_alignment.md) 完成精度验证， 并将验证结果（对齐目标、指标数值、是否满足阈值）写入 PR 描述。 问题编号：R1650-001 <!-- pilot-issue:1048:1 --> <!-- pilot-review:73affdcdcc304cfcb5061626d4369a47:ff7e3083c1c5184f75fd2871 --> 审查版本：`eceaa0d17979c5f518272e5f054a0df7c67b79c8`",
+                "createdAt": "2026-12-23T21:51:56+08:00"
+              },
+              {
+                "type": "MR评价",
+                "author": "xuyujun",
+                "path": "",
+                "body": "【MR评价】评价分数:4, 评价意见：根因定位精准，修复最小且严谨，解决了 PyTorch `Optimizer._patch_step_function()` 污染 dense swap 基类 `__dict__` 导致 HostSparse 稀疏表静默跳过更新的隐蔽缺陷；独立干净子进程回归单测与实卡局部/整网精度验证充分，满足合入要求。 编码规范遵守度：单提交结构清晰、代码风格与注释规范，PR 描述、精度验证表格与 Checklist 完整，CI 门禁全部通过； 代码设计：通过共用的 `_delegate_host_sparse_step` 动态代理保持了 `state_dict`/`load_state_dict` MRO 与 checkpoint 兼容性，同时兼顾运行时 `patch.object` 拦截与 `profile_hook_step` 去重（解包 `__wrapped__`），改动克制且复用性好； DT质量：采用 `run_isolated_python` 在干净进程内复现真实 `_patch_step_function()` 路径，参数化覆盖 `virtual` 与 `swap_optimizer`，同时校验 dense/sparse 逐位一致、`pending_sparse_grad` 清理、动态 patch 拦截与 post-hook 单次触发，隔离性与覆盖度优秀;",
+                "createdAt": "2026-12-24T17:06:46+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1656,
+            "title": "fix(ci): grant cold-start timeout budget to first runnable A5 integration case",
+            "author": "zhaowei1936",
+            "mergedAt": "2026-12-24T15:40:24+08:00",
+            "lines": 70,
+            "reviews": 1,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "lrwei0709",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1656",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "lrwei0709",
+                "path": "tests/unit_tests/tooling/test_pr_test_selection.py",
+                "body": "这个用例有什么意义，似乎看护了过细的实际用例名称",
+                "createdAt": "2026-12-24T11:05:51+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1658,
+            "title": "[feat] Optimize DeepSeek-V4.1 A5 4K natural-routing training",
+            "author": "hitwdy",
+            "mergedAt": "2026-12-24T15:36:19+08:00",
+            "lines": 235,
+            "reviews": 0,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "zhaowei1936",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1658",
+            "detail": []
+          },
+          {
+            "id": 1649,
+            "title": "[feat] 030 分支新增 dsv41 文本长序列 SFT 独立路径",
+            "author": "botcanlearn",
+            "mergedAt": "2026-12-24T15:08:31+08:00",
+            "lines": 455,
+            "reviews": 5,
+            "score": 4.0,
+            "reviewer": "xuyujun",
+            "level": "优秀",
+            "summary": "【MR评价】评价分数:4, 评价意见：为 0.3.0 分支的 DeepSeek-V4.1 补齐了纯文本长序列 SFT 独立数据路径，复用 CPT packing、文档对齐与 CP 拓扑，对模型及现有图文 SFT 路径零侵入。实现细节扎实（worker 惰性加载官方 encoding、state_dict 缓冲拷贝、零宽 EOS 监督恢复与 tool_calls 区间双向校验），历史检视意见全部闭环，且提供了 4 版官方 encoding 校验、A5 8P 64K 收敛与 A3 8K 重载自回归解码等充分端到端证据，CI 门禁全绿，建议合入。 编码规范遵守度：优秀，单 commit 干净规范，代码风格、版权头、ruff 排序及 `override/README.md`、`examples/deepseek_v4_1/readme.md` 文档同步完整； 代码设计：优秀，沿用 `@override` 精确替换 `AlignedHuggingfaceDataloader.Config` 的插件仓范式，显式透传 `per_doc_alignment` 与 `sample_processor`，通过 `partial` 工厂避免动态加载模块在多进程 worker 中序列化失败，纯文本与多模态编码路径边界清晰； DT质量：优秀，新增 `test_text_sft.py` 完整覆盖角色归一化、图像拒绝、tools 注入、对齐打包、空分片异常、零宽 EOS 与 tool_calls 监督等核心契约，并结合多版本官方 encoding 校验及 64K/8K 真实 NPU 训练与解码重载验证;",
+            "nonstandardReviewer": "",
+            "nonstandardReason": "",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1649",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/models/deepseek_v4_1/chat_dataset.py:2",
+                "body": "**缺少精度验证结果** 本 PR 修改了可能影响数值结果的代码路径，但 PR 描述中没有看到精度验证结果及精度是否正常的说明。 请参考 [精度对齐开发指南](../blob/master/docs/developer_guides/numerical_alignment.md) 完成精度验证， 并将验证结果（对齐目标、指标数值、是否满足阈值）写入 PR 描述。 问题编号：R1649-001 <!-- pilot-issue:1046:1 --> <!-- pilot-review:5980f038168b432bba41755ce5afbd7a:5eb22107aeccc02fdf306ccb --> 审查版本：`b114ed7b1d9ccc24de70991e74631eccd5e9fc50`",
+                "createdAt": "2026-12-23T18:57:19+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/models/deepseek_v4_1/chat_dataset.py:15",
+                "body": "实际位置是 `torchtitan_npu/models/deepseek_v4_1/chat_dataset.py:15-22`。 一般(S2): 【代码检查】`ruff check --line-length 120` 实测报 I001：`from datasets import Dataset, load_dataset` 被放到 `torchtitan` 导入之后的独立分组，和同目录 `deepseek_v4/chat_dataset.py` 的分组不一致。仓库 pre-commit/codecheck 会跑 ruff，这会直接失败。把 `datasets` 移到第三方分组（`tyro` 之后、`torchtitan` 之前）即可。 问题编号：R1649-002 <!-- pilot-issue:1046:2 --> <!-- pilot-review:5980f038168b432bba41755ce5afbd7a:378b05c4e7fb6d32c57b54d7 --> 审查版本：`b114ed7b1d9ccc24de70991e74631eccd5e9fc50`",
+                "createdAt": "2026-12-23T18:57:22+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/models/deepseek_v4_1/chat_dataset.py:56",
+                "body": "一般(S2): 【测试】新增的 `DeepSeekV41ChatDataset` / `DeepSeekV41ChatDataLoader` 以及 `override/deepseek_v4_1/chat_dataloader.py` 的 `sft` 在整个仓库没有任何测试引用（`rg` 只命中生产代码），按仓库测试规则属于覆盖缺口。建议补 CPU UT：1）`_text_messages` 角色别名、图像拒绝、tools 注入；2）超长/全 mask 丢弃与 `infinite=True` 下全无效分片抛 `ValueError`；3）`pad_segments_to_multiple` 后 packed row 长度、labels 前缀与 pad 为 IGNORE_INDEX；4）仿 `tests/unit_tests/override/deepseek_v4/test_chat_dataloader_override.py` 验证新 override 命中 `AlignedHuggingfaceDataloader.Config` 且保留 `per_doc_alignment`。 问题编号：R1649-003 <!-- pilot-issue:1046:3 --> <!-- pilot-review:5980f038168b432bba41755ce5afbd7a:f555b876354fc4c6440d3dec --> 审查版本：`b114ed7b1d9ccc24de70991e74631eccd5e9fc50`",
+                "createdAt": "2026-12-23T18:57:24+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/models/deepseek_v4_1/vision/language_encoder.py:183",
+                "body": "实际位置是 `torchtitan_npu/models/deepseek_v4_1/vision/language_encoder.py:180-181`。 一般(S2): 文本路径（`image_spans` 为空）改成 `cuts = []` 后，下方循环只剩 `(len(prompt), len(prompt))` 一个边界，`start == end and any(span_end == end ...)` 的 EOS 兜底标记只对结束于 prompt 末尾的最后一个 assistant span 生效；中间 assistant 轮次的 span 结束点不再有 `(end, end)` 零长度 cut。若 tokenizer 对 EOS 这类特殊 token 不给有效字符 offset（原兜底分支存在的场景），中间轮次的 EOS 标签会静默丢失，模型不再学习在这些轮次结束。建议保留每个 assistant span 的 `(end, end)` 零长度 cut，或把 EOS 兜底改为按每个 span 的 `end` 处理。 问题编号：R1649-004 <!-- pilot-issue:1046:4 --> <!-- pilot-review:5980f038168b432bba41755ce5afbd7a:b1033ed1b717fd5f269b13ed --> 审查版本：`b114ed7b1d9ccc24de70991e74631eccd5e9fc50`",
+                "createdAt": "2026-12-23T18:57:26+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/override/deepseek_v4_1/chat_dataloader.py:16",
+                "body": "实际位置是 `torchtitan_npu/override/deepseek_v4_1/chat_dataloader.py:16-23`。 一般(S2): 【文档同步】新增公开 override 入口 `torchtitan_npu.override.deepseek_v4_1.chat_dataloader.sft`，但 `torchtitan_npu/override/README.md` 的 V4.1 目录树（131 行附近）和入口表（488 行附近）以及 `examples/deepseek_v4_1/readme.md` 都只列了 `vision_language_dataloader.sft`，用户无法发现这条文本 SFT 路径。请补 README 的目录树与入口表行（target `AlignedHuggingfaceDataloader.Config`、replacement `DeepSeekV41ChatDataLoader.Config`、要求 `--dataloader.dataset-path` 指向 JSON/JSONL/Parquet），并在示例 readme 的 SFT 说明里给出启用命令。 问题编号：R1649-005 <!-- pilot-issue:1046:5 --> <!-- pilot-review:5980f038168b432bba41755ce5afbd7a:2dc8d222800eb97e09d4249a --> 审查版本：`b114ed7b1d9ccc24de70991e74631eccd5e9fc50`",
+                "createdAt": "2026-12-23T18:57:29+08:00"
+              },
+              {
+                "type": "MR评价",
+                "author": "xuyujun",
+                "path": "",
+                "body": "【MR评价】评价分数:4, 评价意见：为 0.3.0 分支的 DeepSeek-V4.1 补齐了纯文本长序列 SFT 独立数据路径，复用 CPT packing、文档对齐与 CP 拓扑，对模型及现有图文 SFT 路径零侵入。实现细节扎实（worker 惰性加载官方 encoding、state_dict 缓冲拷贝、零宽 EOS 监督恢复与 tool_calls 区间双向校验），历史检视意见全部闭环，且提供了 4 版官方 encoding 校验、A5 8P 64K 收敛与 A3 8K 重载自回归解码等充分端到端证据，CI 门禁全绿，建议合入。 编码规范遵守度：优秀，单 commit 干净规范，代码风格、版权头、ruff 排序及 `override/README.md`、`examples/deepseek_v4_1/readme.md` 文档同步完整； 代码设计：优秀，沿用 `@override` 精确替换 `AlignedHuggingfaceDataloader.Config` 的插件仓范式，显式透传 `per_doc_alignment` 与 `sample_processor`，通过 `partial` 工厂避免动态加载模块在多进程 worker 中序列化失败，纯文本与多模态编码路径边界清晰； DT质量：优秀，新增 `test_text_sft.py` 完整覆盖角色归一化、图像拒绝、tools 注入、对齐打包、空分片异常、零宽 EOS 与 tool_calls 监督等核心契约，并结合多版本官方 encoding 校验及 64K/8K 真实 NPU 训练与解码重载验证;",
+                "createdAt": "2026-12-24T11:44:21+08:00"
+              }
+            ]
+          },
           {
             "id": 1529,
             "title": "[ci] Select tests from the PR file list",
@@ -2011,9 +2141,9 @@
             "poor_prs": 0,
             "excellent_prs": 0,
             "review_comments": 73,
-            "scored_prs": 17,
+            "scored_prs": 19,
             "scored_poor": 3,
-            "scored_excellent": 5,
+            "scored_excellent": 7,
             "nonstandard_prs": 2,
             "review_prs": 17
           },
@@ -2025,17 +2155,17 @@
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 60,
+            "review_comments": 66,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
             "nonstandard_prs": 0,
-            "review_prs": 23
+            "review_prs": 25
           },
           {
             "name": "hitwdy",
-            "submit_prs": 6,
-            "submit_lines": 4600,
+            "submit_prs": 7,
+            "submit_lines": 4835,
             "received_reviews": 16,
             "rated_prs": 6,
             "poor_prs": 0,
@@ -2060,6 +2190,21 @@
             "scored_poor": 0,
             "scored_excellent": 0,
             "nonstandard_prs": 0,
+            "review_prs": 1
+          },
+          {
+            "name": "zhaowei1936",
+            "submit_prs": 5,
+            "submit_lines": 915,
+            "received_reviews": 9,
+            "rated_prs": 4,
+            "poor_prs": 0,
+            "excellent_prs": 3,
+            "review_comments": 2,
+            "scored_prs": 0,
+            "scored_poor": 0,
+            "scored_excellent": 0,
+            "nonstandard_prs": 5,
             "review_prs": 1
           },
           {
@@ -2091,21 +2236,6 @@
             "scored_excellent": 0,
             "nonstandard_prs": 0,
             "review_prs": 4
-          },
-          {
-            "name": "zhaowei1936",
-            "submit_prs": 3,
-            "submit_lines": 671,
-            "received_reviews": 7,
-            "rated_prs": 3,
-            "poor_prs": 0,
-            "excellent_prs": 2,
-            "review_comments": 2,
-            "scored_prs": 0,
-            "scored_poor": 0,
-            "scored_excellent": 0,
-            "nonstandard_prs": 4,
-            "review_prs": 1
           },
           {
             "name": "zzyyjj012",
@@ -2153,6 +2283,21 @@
             "review_prs": 1
           },
           {
+            "name": "botcanlearn",
+            "submit_prs": 2,
+            "submit_lines": 2325,
+            "received_reviews": 12,
+            "rated_prs": 2,
+            "poor_prs": 0,
+            "excellent_prs": 1,
+            "review_comments": 0,
+            "scored_prs": 0,
+            "scored_poor": 0,
+            "scored_excellent": 0,
+            "nonstandard_prs": 0,
+            "review_prs": 0
+          },
+          {
             "name": "zcklllyao",
             "submit_prs": 2,
             "submit_lines": 8,
@@ -2189,21 +2334,6 @@
             "received_reviews": 11,
             "rated_prs": 1,
             "poor_prs": 1,
-            "excellent_prs": 0,
-            "review_comments": 0,
-            "scored_prs": 0,
-            "scored_poor": 0,
-            "scored_excellent": 0,
-            "nonstandard_prs": 0,
-            "review_prs": 0
-          },
-          {
-            "name": "botcanlearn",
-            "submit_prs": 1,
-            "submit_lines": 1870,
-            "received_reviews": 7,
-            "rated_prs": 1,
-            "poor_prs": 0,
             "excellent_prs": 0,
             "review_comments": 0,
             "scored_prs": 0,
@@ -2370,12 +2500,12 @@
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 0,
+            "review_comments": 1,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
-            "nonstandard_prs": 1,
-            "review_prs": 0
+            "nonstandard_prs": 2,
+            "review_prs": 1
           },
           {
             "name": "Larry_liuyi",
@@ -2409,14 +2539,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -4886,14 +5016,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -8230,14 +8360,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -10618,14 +10748,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -14013,14 +14143,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -16456,14 +16586,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -17944,14 +18074,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -19952,14 +20082,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -21615,14 +21745,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -23936,14 +24066,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -24775,14 +24905,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -25921,14 +26051,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -28593,14 +28723,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -31410,14 +31540,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -33908,14 +34038,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -35206,14 +35336,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -37120,14 +37250,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -39121,14 +39251,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -40911,14 +41041,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -42325,14 +42455,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -42916,14 +43046,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -43844,14 +43974,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -44863,14 +44993,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -45723,14 +45853,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -46730,14 +46860,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -48064,14 +48194,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -48686,14 +48816,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -50008,14 +50138,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -51537,14 +51667,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -53512,14 +53642,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -54839,14 +54969,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -55566,14 +55696,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -56420,14 +56550,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -57272,14 +57402,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -57567,14 +57697,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -58447,14 +58577,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -59009,14 +59139,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -60160,14 +60290,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -60754,14 +60884,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -61103,14 +61233,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -62043,14 +62173,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -62499,14 +62629,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -63324,14 +63454,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -63584,14 +63714,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -63864,14 +63994,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -64596,14 +64726,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       }
@@ -64691,15 +64821,145 @@
           ]
         },
         "metrics": {
-          "mergedPrs": 135,
-          "lines": 235639,
-          "reviewComments": 760,
-          "ratedPrs": 48,
-          "averageScore": 3.02,
+          "mergedPrs": 139,
+          "lines": 236573,
+          "reviewComments": 767,
+          "ratedPrs": 50,
+          "averageScore": 3.06,
           "poorPrs": 8,
-          "excellentPrs": 9
+          "excellentPrs": 11
         },
         "prs": [
+          {
+            "id": 1650,
+            "title": "fix(override): keep HostSparse step active after base swap containers initialize",
+            "author": "zhaowei1936",
+            "mergedAt": "2026-12-24T17:39:56+08:00",
+            "lines": 174,
+            "reviews": 1,
+            "score": 4.0,
+            "reviewer": "xuyujun",
+            "level": "优秀",
+            "summary": "【MR评价】评价分数:4, 评价意见：根因定位精准，修复最小且严谨，解决了 PyTorch `Optimizer._patch_step_function()` 污染 dense swap 基类 `__dict__` 导致 HostSparse 稀疏表静默跳过更新的隐蔽缺陷；独立干净子进程回归单测与实卡局部/整网精度验证充分，满足合入要求。 编码规范遵守度：单提交结构清晰、代码风格与注释规范，PR 描述、精度验证表格与 Checklist 完整，CI 门禁全部通过； 代码设计：通过共用的 `_delegate_host_sparse_step` 动态代理保持了 `state_dict`/`load_state_dict` MRO 与 checkpoint 兼容性，同时兼顾运行时 `patch.object` 拦截与 `profile_hook_step` 去重（解包 `__wrapped__`），改动克制且复用性好； DT质量：采用 `run_isolated_python` 在干净进程内复现真实 `_patch_step_function()` 路径，参数化覆盖 `virtual` 与 `swap_optimizer`，同时校验 dense/sparse 逐位一致、`pending_sparse_grad` 清理、动态 patch 拦截与 post-hook 单次触发，隔离性与覆盖度优秀;",
+            "nonstandardReviewer": "",
+            "nonstandardReason": "",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1650",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/override/common/test_swap_optimizer.py:5",
+                "body": "**缺少精度验证结果** 本 PR 修改了可能影响数值结果的代码路径，但 PR 描述中没有看到精度验证结果及精度是否正常的说明。 请参考 [精度对齐开发指南](../blob/master/docs/developer_guides/numerical_alignment.md) 完成精度验证， 并将验证结果（对齐目标、指标数值、是否满足阈值）写入 PR 描述。 问题编号：R1650-001 <!-- pilot-issue:1048:1 --> <!-- pilot-review:73affdcdcc304cfcb5061626d4369a47:ff7e3083c1c5184f75fd2871 --> 审查版本：`eceaa0d17979c5f518272e5f054a0df7c67b79c8`",
+                "createdAt": "2026-12-23T21:51:56+08:00"
+              },
+              {
+                "type": "MR评价",
+                "author": "xuyujun",
+                "path": "",
+                "body": "【MR评价】评价分数:4, 评价意见：根因定位精准，修复最小且严谨，解决了 PyTorch `Optimizer._patch_step_function()` 污染 dense swap 基类 `__dict__` 导致 HostSparse 稀疏表静默跳过更新的隐蔽缺陷；独立干净子进程回归单测与实卡局部/整网精度验证充分，满足合入要求。 编码规范遵守度：单提交结构清晰、代码风格与注释规范，PR 描述、精度验证表格与 Checklist 完整，CI 门禁全部通过； 代码设计：通过共用的 `_delegate_host_sparse_step` 动态代理保持了 `state_dict`/`load_state_dict` MRO 与 checkpoint 兼容性，同时兼顾运行时 `patch.object` 拦截与 `profile_hook_step` 去重（解包 `__wrapped__`），改动克制且复用性好； DT质量：采用 `run_isolated_python` 在干净进程内复现真实 `_patch_step_function()` 路径，参数化覆盖 `virtual` 与 `swap_optimizer`，同时校验 dense/sparse 逐位一致、`pending_sparse_grad` 清理、动态 patch 拦截与 post-hook 单次触发，隔离性与覆盖度优秀;",
+                "createdAt": "2026-12-24T17:06:46+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1656,
+            "title": "fix(ci): grant cold-start timeout budget to first runnable A5 integration case",
+            "author": "zhaowei1936",
+            "mergedAt": "2026-12-24T15:40:24+08:00",
+            "lines": 70,
+            "reviews": 1,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "lrwei0709",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1656",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "lrwei0709",
+                "path": "tests/unit_tests/tooling/test_pr_test_selection.py",
+                "body": "这个用例有什么意义，似乎看护了过细的实际用例名称",
+                "createdAt": "2026-12-24T11:05:51+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1658,
+            "title": "[feat] Optimize DeepSeek-V4.1 A5 4K natural-routing training",
+            "author": "hitwdy",
+            "mergedAt": "2026-12-24T15:36:19+08:00",
+            "lines": 235,
+            "reviews": 0,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "zhaowei1936",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1658",
+            "detail": []
+          },
+          {
+            "id": 1649,
+            "title": "[feat] 030 分支新增 dsv41 文本长序列 SFT 独立路径",
+            "author": "botcanlearn",
+            "mergedAt": "2026-12-24T15:08:31+08:00",
+            "lines": 455,
+            "reviews": 5,
+            "score": 4.0,
+            "reviewer": "xuyujun",
+            "level": "优秀",
+            "summary": "【MR评价】评价分数:4, 评价意见：为 0.3.0 分支的 DeepSeek-V4.1 补齐了纯文本长序列 SFT 独立数据路径，复用 CPT packing、文档对齐与 CP 拓扑，对模型及现有图文 SFT 路径零侵入。实现细节扎实（worker 惰性加载官方 encoding、state_dict 缓冲拷贝、零宽 EOS 监督恢复与 tool_calls 区间双向校验），历史检视意见全部闭环，且提供了 4 版官方 encoding 校验、A5 8P 64K 收敛与 A3 8K 重载自回归解码等充分端到端证据，CI 门禁全绿，建议合入。 编码规范遵守度：优秀，单 commit 干净规范，代码风格、版权头、ruff 排序及 `override/README.md`、`examples/deepseek_v4_1/readme.md` 文档同步完整； 代码设计：优秀，沿用 `@override` 精确替换 `AlignedHuggingfaceDataloader.Config` 的插件仓范式，显式透传 `per_doc_alignment` 与 `sample_processor`，通过 `partial` 工厂避免动态加载模块在多进程 worker 中序列化失败，纯文本与多模态编码路径边界清晰； DT质量：优秀，新增 `test_text_sft.py` 完整覆盖角色归一化、图像拒绝、tools 注入、对齐打包、空分片异常、零宽 EOS 与 tool_calls 监督等核心契约，并结合多版本官方 encoding 校验及 64K/8K 真实 NPU 训练与解码重载验证;",
+            "nonstandardReviewer": "",
+            "nonstandardReason": "",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1649",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/models/deepseek_v4_1/chat_dataset.py:2",
+                "body": "**缺少精度验证结果** 本 PR 修改了可能影响数值结果的代码路径，但 PR 描述中没有看到精度验证结果及精度是否正常的说明。 请参考 [精度对齐开发指南](../blob/master/docs/developer_guides/numerical_alignment.md) 完成精度验证， 并将验证结果（对齐目标、指标数值、是否满足阈值）写入 PR 描述。 问题编号：R1649-001 <!-- pilot-issue:1046:1 --> <!-- pilot-review:5980f038168b432bba41755ce5afbd7a:5eb22107aeccc02fdf306ccb --> 审查版本：`b114ed7b1d9ccc24de70991e74631eccd5e9fc50`",
+                "createdAt": "2026-12-23T18:57:19+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/models/deepseek_v4_1/chat_dataset.py:15",
+                "body": "实际位置是 `torchtitan_npu/models/deepseek_v4_1/chat_dataset.py:15-22`。 一般(S2): 【代码检查】`ruff check --line-length 120` 实测报 I001：`from datasets import Dataset, load_dataset` 被放到 `torchtitan` 导入之后的独立分组，和同目录 `deepseek_v4/chat_dataset.py` 的分组不一致。仓库 pre-commit/codecheck 会跑 ruff，这会直接失败。把 `datasets` 移到第三方分组（`tyro` 之后、`torchtitan` 之前）即可。 问题编号：R1649-002 <!-- pilot-issue:1046:2 --> <!-- pilot-review:5980f038168b432bba41755ce5afbd7a:378b05c4e7fb6d32c57b54d7 --> 审查版本：`b114ed7b1d9ccc24de70991e74631eccd5e9fc50`",
+                "createdAt": "2026-12-23T18:57:22+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/models/deepseek_v4_1/chat_dataset.py:56",
+                "body": "一般(S2): 【测试】新增的 `DeepSeekV41ChatDataset` / `DeepSeekV41ChatDataLoader` 以及 `override/deepseek_v4_1/chat_dataloader.py` 的 `sft` 在整个仓库没有任何测试引用（`rg` 只命中生产代码），按仓库测试规则属于覆盖缺口。建议补 CPU UT：1）`_text_messages` 角色别名、图像拒绝、tools 注入；2）超长/全 mask 丢弃与 `infinite=True` 下全无效分片抛 `ValueError`；3）`pad_segments_to_multiple` 后 packed row 长度、labels 前缀与 pad 为 IGNORE_INDEX；4）仿 `tests/unit_tests/override/deepseek_v4/test_chat_dataloader_override.py` 验证新 override 命中 `AlignedHuggingfaceDataloader.Config` 且保留 `per_doc_alignment`。 问题编号：R1649-003 <!-- pilot-issue:1046:3 --> <!-- pilot-review:5980f038168b432bba41755ce5afbd7a:f555b876354fc4c6440d3dec --> 审查版本：`b114ed7b1d9ccc24de70991e74631eccd5e9fc50`",
+                "createdAt": "2026-12-23T18:57:24+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/models/deepseek_v4_1/vision/language_encoder.py:183",
+                "body": "实际位置是 `torchtitan_npu/models/deepseek_v4_1/vision/language_encoder.py:180-181`。 一般(S2): 文本路径（`image_spans` 为空）改成 `cuts = []` 后，下方循环只剩 `(len(prompt), len(prompt))` 一个边界，`start == end and any(span_end == end ...)` 的 EOS 兜底标记只对结束于 prompt 末尾的最后一个 assistant span 生效；中间 assistant 轮次的 span 结束点不再有 `(end, end)` 零长度 cut。若 tokenizer 对 EOS 这类特殊 token 不给有效字符 offset（原兜底分支存在的场景），中间轮次的 EOS 标签会静默丢失，模型不再学习在这些轮次结束。建议保留每个 assistant span 的 `(end, end)` 零长度 cut，或把 EOS 兜底改为按每个 span 的 `end` 处理。 问题编号：R1649-004 <!-- pilot-issue:1046:4 --> <!-- pilot-review:5980f038168b432bba41755ce5afbd7a:b1033ed1b717fd5f269b13ed --> 审查版本：`b114ed7b1d9ccc24de70991e74631eccd5e9fc50`",
+                "createdAt": "2026-12-23T18:57:26+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/override/deepseek_v4_1/chat_dataloader.py:16",
+                "body": "实际位置是 `torchtitan_npu/override/deepseek_v4_1/chat_dataloader.py:16-23`。 一般(S2): 【文档同步】新增公开 override 入口 `torchtitan_npu.override.deepseek_v4_1.chat_dataloader.sft`，但 `torchtitan_npu/override/README.md` 的 V4.1 目录树（131 行附近）和入口表（488 行附近）以及 `examples/deepseek_v4_1/readme.md` 都只列了 `vision_language_dataloader.sft`，用户无法发现这条文本 SFT 路径。请补 README 的目录树与入口表行（target `AlignedHuggingfaceDataloader.Config`、replacement `DeepSeekV41ChatDataLoader.Config`、要求 `--dataloader.dataset-path` 指向 JSON/JSONL/Parquet），并在示例 readme 的 SFT 说明里给出启用命令。 问题编号：R1649-005 <!-- pilot-issue:1046:5 --> <!-- pilot-review:5980f038168b432bba41755ce5afbd7a:2dc8d222800eb97e09d4249a --> 审查版本：`b114ed7b1d9ccc24de70991e74631eccd5e9fc50`",
+                "createdAt": "2026-12-23T18:57:29+08:00"
+              },
+              {
+                "type": "MR评价",
+                "author": "xuyujun",
+                "path": "",
+                "body": "【MR评价】评价分数:4, 评价意见：为 0.3.0 分支的 DeepSeek-V4.1 补齐了纯文本长序列 SFT 独立数据路径，复用 CPT packing、文档对齐与 CP 拓扑，对模型及现有图文 SFT 路径零侵入。实现细节扎实（worker 惰性加载官方 encoding、state_dict 缓冲拷贝、零宽 EOS 监督恢复与 tool_calls 区间双向校验），历史检视意见全部闭环，且提供了 4 版官方 encoding 校验、A5 8P 64K 收敛与 A3 8K 重载自回归解码等充分端到端证据，CI 门禁全绿，建议合入。 编码规范遵守度：优秀，单 commit 干净规范，代码风格、版权头、ruff 排序及 `override/README.md`、`examples/deepseek_v4_1/readme.md` 文档同步完整； 代码设计：优秀，沿用 `@override` 精确替换 `AlignedHuggingfaceDataloader.Config` 的插件仓范式，显式透传 `per_doc_alignment` 与 `sample_processor`，通过 `partial` 工厂避免动态加载模块在多进程 worker 中序列化失败，纯文本与多模态编码路径边界清晰； DT质量：优秀，新增 `test_text_sft.py` 完整覆盖角色归一化、图像拒绝、tools 注入、对齐打包、空分片异常、零宽 EOS 与 tool_calls 监督等核心契约，并结合多版本官方 encoding 校验及 64K/8K 真实 NPU 训练与解码重载验证;",
+                "createdAt": "2026-12-24T11:44:21+08:00"
+              }
+            ]
+          },
           {
             "id": 1529,
             "title": "[ci] Select tests from the PR file list",
@@ -72655,9 +72915,9 @@
             "poor_prs": 0,
             "excellent_prs": 0,
             "review_comments": 322,
-            "scored_prs": 48,
+            "scored_prs": 50,
             "scored_poor": 8,
-            "scored_excellent": 9,
+            "scored_excellent": 11,
             "nonstandard_prs": 11,
             "review_prs": 72
           },
@@ -72669,32 +72929,32 @@
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 232,
+            "review_comments": 238,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
             "nonstandard_prs": 0,
-            "review_prs": 82
+            "review_prs": 84
           },
           {
             "name": "zhaowei1936",
-            "submit_prs": 8,
-            "submit_lines": 1290,
-            "received_reviews": 20,
-            "rated_prs": 6,
+            "submit_prs": 10,
+            "submit_lines": 1534,
+            "received_reviews": 22,
+            "rated_prs": 7,
             "poor_prs": 0,
-            "excellent_prs": 2,
+            "excellent_prs": 3,
             "review_comments": 46,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
-            "nonstandard_prs": 29,
+            "nonstandard_prs": 30,
             "review_prs": 17
           },
           {
             "name": "hitwdy",
-            "submit_prs": 23,
-            "submit_lines": 20652,
+            "submit_prs": 24,
+            "submit_lines": 20887,
             "received_reviews": 152,
             "rated_prs": 10,
             "poor_prs": 0,
@@ -72872,6 +73132,21 @@
             "review_prs": 1
           },
           {
+            "name": "botcanlearn",
+            "submit_prs": 5,
+            "submit_lines": 4726,
+            "received_reviews": 32,
+            "rated_prs": 2,
+            "poor_prs": 0,
+            "excellent_prs": 1,
+            "review_comments": 0,
+            "scored_prs": 0,
+            "scored_poor": 0,
+            "scored_excellent": 0,
+            "nonstandard_prs": 0,
+            "review_prs": 0
+          },
+          {
             "name": "hwcaifubi",
             "submit_prs": 0,
             "submit_lines": 0,
@@ -72892,21 +73167,6 @@
             "submit_lines": 5561,
             "received_reviews": 23,
             "rated_prs": 0,
-            "poor_prs": 0,
-            "excellent_prs": 0,
-            "review_comments": 0,
-            "scored_prs": 0,
-            "scored_poor": 0,
-            "scored_excellent": 0,
-            "nonstandard_prs": 0,
-            "review_prs": 0
-          },
-          {
-            "name": "botcanlearn",
-            "submit_prs": 4,
-            "submit_lines": 4271,
-            "received_reviews": 27,
-            "rated_prs": 1,
             "poor_prs": 0,
             "excellent_prs": 0,
             "review_comments": 0,
@@ -73127,6 +73387,21 @@
             "review_prs": 0
           },
           {
+            "name": "lrwei0709",
+            "submit_prs": 0,
+            "submit_lines": 0,
+            "received_reviews": 0,
+            "rated_prs": 0,
+            "poor_prs": 0,
+            "excellent_prs": 0,
+            "review_comments": 2,
+            "scored_prs": 0,
+            "scored_poor": 0,
+            "scored_excellent": 0,
+            "nonstandard_prs": 7,
+            "review_prs": 2
+          },
+          {
             "name": "zhangyifan999",
             "submit_prs": 1,
             "submit_lines": 5152,
@@ -73230,21 +73505,6 @@
             "scored_excellent": 0,
             "nonstandard_prs": 0,
             "review_prs": 0
-          },
-          {
-            "name": "lrwei0709",
-            "submit_prs": 0,
-            "submit_lines": 0,
-            "received_reviews": 0,
-            "rated_prs": 0,
-            "poor_prs": 0,
-            "excellent_prs": 0,
-            "review_comments": 1,
-            "scored_prs": 0,
-            "scored_poor": 0,
-            "scored_excellent": 0,
-            "nonstandard_prs": 6,
-            "review_prs": 1
           },
           {
             "name": "zhangjianshe",
@@ -73353,14 +73613,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -80519,14 +80779,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -86373,14 +86633,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -95114,14 +95374,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -101395,14 +101655,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -104387,14 +104647,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -108560,14 +108820,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -112600,14 +112860,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -115272,14 +115532,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -117142,14 +117402,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -118145,14 +118405,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -118877,14 +119137,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       }
@@ -118972,15 +119232,145 @@
           ]
         },
         "metrics": {
-          "mergedPrs": 389,
-          "lines": 470012,
-          "reviewComments": 1736,
-          "ratedPrs": 97,
-          "averageScore": 3.01,
+          "mergedPrs": 393,
+          "lines": 470946,
+          "reviewComments": 1743,
+          "ratedPrs": 99,
+          "averageScore": 3.03,
           "poorPrs": 10,
-          "excellentPrs": 15
+          "excellentPrs": 17
         },
         "prs": [
+          {
+            "id": 1650,
+            "title": "fix(override): keep HostSparse step active after base swap containers initialize",
+            "author": "zhaowei1936",
+            "mergedAt": "2026-12-24T17:39:56+08:00",
+            "lines": 174,
+            "reviews": 1,
+            "score": 4.0,
+            "reviewer": "xuyujun",
+            "level": "优秀",
+            "summary": "【MR评价】评价分数:4, 评价意见：根因定位精准，修复最小且严谨，解决了 PyTorch `Optimizer._patch_step_function()` 污染 dense swap 基类 `__dict__` 导致 HostSparse 稀疏表静默跳过更新的隐蔽缺陷；独立干净子进程回归单测与实卡局部/整网精度验证充分，满足合入要求。 编码规范遵守度：单提交结构清晰、代码风格与注释规范，PR 描述、精度验证表格与 Checklist 完整，CI 门禁全部通过； 代码设计：通过共用的 `_delegate_host_sparse_step` 动态代理保持了 `state_dict`/`load_state_dict` MRO 与 checkpoint 兼容性，同时兼顾运行时 `patch.object` 拦截与 `profile_hook_step` 去重（解包 `__wrapped__`），改动克制且复用性好； DT质量：采用 `run_isolated_python` 在干净进程内复现真实 `_patch_step_function()` 路径，参数化覆盖 `virtual` 与 `swap_optimizer`，同时校验 dense/sparse 逐位一致、`pending_sparse_grad` 清理、动态 patch 拦截与 post-hook 单次触发，隔离性与覆盖度优秀;",
+            "nonstandardReviewer": "",
+            "nonstandardReason": "",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1650",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/override/common/test_swap_optimizer.py:5",
+                "body": "**缺少精度验证结果** 本 PR 修改了可能影响数值结果的代码路径，但 PR 描述中没有看到精度验证结果及精度是否正常的说明。 请参考 [精度对齐开发指南](../blob/master/docs/developer_guides/numerical_alignment.md) 完成精度验证， 并将验证结果（对齐目标、指标数值、是否满足阈值）写入 PR 描述。 问题编号：R1650-001 <!-- pilot-issue:1048:1 --> <!-- pilot-review:73affdcdcc304cfcb5061626d4369a47:ff7e3083c1c5184f75fd2871 --> 审查版本：`eceaa0d17979c5f518272e5f054a0df7c67b79c8`",
+                "createdAt": "2026-12-23T21:51:56+08:00"
+              },
+              {
+                "type": "MR评价",
+                "author": "xuyujun",
+                "path": "",
+                "body": "【MR评价】评价分数:4, 评价意见：根因定位精准，修复最小且严谨，解决了 PyTorch `Optimizer._patch_step_function()` 污染 dense swap 基类 `__dict__` 导致 HostSparse 稀疏表静默跳过更新的隐蔽缺陷；独立干净子进程回归单测与实卡局部/整网精度验证充分，满足合入要求。 编码规范遵守度：单提交结构清晰、代码风格与注释规范，PR 描述、精度验证表格与 Checklist 完整，CI 门禁全部通过； 代码设计：通过共用的 `_delegate_host_sparse_step` 动态代理保持了 `state_dict`/`load_state_dict` MRO 与 checkpoint 兼容性，同时兼顾运行时 `patch.object` 拦截与 `profile_hook_step` 去重（解包 `__wrapped__`），改动克制且复用性好； DT质量：采用 `run_isolated_python` 在干净进程内复现真实 `_patch_step_function()` 路径，参数化覆盖 `virtual` 与 `swap_optimizer`，同时校验 dense/sparse 逐位一致、`pending_sparse_grad` 清理、动态 patch 拦截与 post-hook 单次触发，隔离性与覆盖度优秀;",
+                "createdAt": "2026-12-24T17:06:46+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1656,
+            "title": "fix(ci): grant cold-start timeout budget to first runnable A5 integration case",
+            "author": "zhaowei1936",
+            "mergedAt": "2026-12-24T15:40:24+08:00",
+            "lines": 70,
+            "reviews": 1,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "lrwei0709",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1656",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "lrwei0709",
+                "path": "tests/unit_tests/tooling/test_pr_test_selection.py",
+                "body": "这个用例有什么意义，似乎看护了过细的实际用例名称",
+                "createdAt": "2026-12-24T11:05:51+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1658,
+            "title": "[feat] Optimize DeepSeek-V4.1 A5 4K natural-routing training",
+            "author": "hitwdy",
+            "mergedAt": "2026-12-24T15:36:19+08:00",
+            "lines": 235,
+            "reviews": 0,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "zhaowei1936",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1658",
+            "detail": []
+          },
+          {
+            "id": 1649,
+            "title": "[feat] 030 分支新增 dsv41 文本长序列 SFT 独立路径",
+            "author": "botcanlearn",
+            "mergedAt": "2026-12-24T15:08:31+08:00",
+            "lines": 455,
+            "reviews": 5,
+            "score": 4.0,
+            "reviewer": "xuyujun",
+            "level": "优秀",
+            "summary": "【MR评价】评价分数:4, 评价意见：为 0.3.0 分支的 DeepSeek-V4.1 补齐了纯文本长序列 SFT 独立数据路径，复用 CPT packing、文档对齐与 CP 拓扑，对模型及现有图文 SFT 路径零侵入。实现细节扎实（worker 惰性加载官方 encoding、state_dict 缓冲拷贝、零宽 EOS 监督恢复与 tool_calls 区间双向校验），历史检视意见全部闭环，且提供了 4 版官方 encoding 校验、A5 8P 64K 收敛与 A3 8K 重载自回归解码等充分端到端证据，CI 门禁全绿，建议合入。 编码规范遵守度：优秀，单 commit 干净规范，代码风格、版权头、ruff 排序及 `override/README.md`、`examples/deepseek_v4_1/readme.md` 文档同步完整； 代码设计：优秀，沿用 `@override` 精确替换 `AlignedHuggingfaceDataloader.Config` 的插件仓范式，显式透传 `per_doc_alignment` 与 `sample_processor`，通过 `partial` 工厂避免动态加载模块在多进程 worker 中序列化失败，纯文本与多模态编码路径边界清晰； DT质量：优秀，新增 `test_text_sft.py` 完整覆盖角色归一化、图像拒绝、tools 注入、对齐打包、空分片异常、零宽 EOS 与 tool_calls 监督等核心契约，并结合多版本官方 encoding 校验及 64K/8K 真实 NPU 训练与解码重载验证;",
+            "nonstandardReviewer": "",
+            "nonstandardReason": "",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1649",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/models/deepseek_v4_1/chat_dataset.py:2",
+                "body": "**缺少精度验证结果** 本 PR 修改了可能影响数值结果的代码路径，但 PR 描述中没有看到精度验证结果及精度是否正常的说明。 请参考 [精度对齐开发指南](../blob/master/docs/developer_guides/numerical_alignment.md) 完成精度验证， 并将验证结果（对齐目标、指标数值、是否满足阈值）写入 PR 描述。 问题编号：R1649-001 <!-- pilot-issue:1046:1 --> <!-- pilot-review:5980f038168b432bba41755ce5afbd7a:5eb22107aeccc02fdf306ccb --> 审查版本：`b114ed7b1d9ccc24de70991e74631eccd5e9fc50`",
+                "createdAt": "2026-12-23T18:57:19+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/models/deepseek_v4_1/chat_dataset.py:15",
+                "body": "实际位置是 `torchtitan_npu/models/deepseek_v4_1/chat_dataset.py:15-22`。 一般(S2): 【代码检查】`ruff check --line-length 120` 实测报 I001：`from datasets import Dataset, load_dataset` 被放到 `torchtitan` 导入之后的独立分组，和同目录 `deepseek_v4/chat_dataset.py` 的分组不一致。仓库 pre-commit/codecheck 会跑 ruff，这会直接失败。把 `datasets` 移到第三方分组（`tyro` 之后、`torchtitan` 之前）即可。 问题编号：R1649-002 <!-- pilot-issue:1046:2 --> <!-- pilot-review:5980f038168b432bba41755ce5afbd7a:378b05c4e7fb6d32c57b54d7 --> 审查版本：`b114ed7b1d9ccc24de70991e74631eccd5e9fc50`",
+                "createdAt": "2026-12-23T18:57:22+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/models/deepseek_v4_1/chat_dataset.py:56",
+                "body": "一般(S2): 【测试】新增的 `DeepSeekV41ChatDataset` / `DeepSeekV41ChatDataLoader` 以及 `override/deepseek_v4_1/chat_dataloader.py` 的 `sft` 在整个仓库没有任何测试引用（`rg` 只命中生产代码），按仓库测试规则属于覆盖缺口。建议补 CPU UT：1）`_text_messages` 角色别名、图像拒绝、tools 注入；2）超长/全 mask 丢弃与 `infinite=True` 下全无效分片抛 `ValueError`；3）`pad_segments_to_multiple` 后 packed row 长度、labels 前缀与 pad 为 IGNORE_INDEX；4）仿 `tests/unit_tests/override/deepseek_v4/test_chat_dataloader_override.py` 验证新 override 命中 `AlignedHuggingfaceDataloader.Config` 且保留 `per_doc_alignment`。 问题编号：R1649-003 <!-- pilot-issue:1046:3 --> <!-- pilot-review:5980f038168b432bba41755ce5afbd7a:f555b876354fc4c6440d3dec --> 审查版本：`b114ed7b1d9ccc24de70991e74631eccd5e9fc50`",
+                "createdAt": "2026-12-23T18:57:24+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/models/deepseek_v4_1/vision/language_encoder.py:183",
+                "body": "实际位置是 `torchtitan_npu/models/deepseek_v4_1/vision/language_encoder.py:180-181`。 一般(S2): 文本路径（`image_spans` 为空）改成 `cuts = []` 后，下方循环只剩 `(len(prompt), len(prompt))` 一个边界，`start == end and any(span_end == end ...)` 的 EOS 兜底标记只对结束于 prompt 末尾的最后一个 assistant span 生效；中间 assistant 轮次的 span 结束点不再有 `(end, end)` 零长度 cut。若 tokenizer 对 EOS 这类特殊 token 不给有效字符 offset（原兜底分支存在的场景），中间轮次的 EOS 标签会静默丢失，模型不再学习在这些轮次结束。建议保留每个 assistant span 的 `(end, end)` 零长度 cut，或把 EOS 兜底改为按每个 span 的 `end` 处理。 问题编号：R1649-004 <!-- pilot-issue:1046:4 --> <!-- pilot-review:5980f038168b432bba41755ce5afbd7a:b1033ed1b717fd5f269b13ed --> 审查版本：`b114ed7b1d9ccc24de70991e74631eccd5e9fc50`",
+                "createdAt": "2026-12-23T18:57:26+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/override/deepseek_v4_1/chat_dataloader.py:16",
+                "body": "实际位置是 `torchtitan_npu/override/deepseek_v4_1/chat_dataloader.py:16-23`。 一般(S2): 【文档同步】新增公开 override 入口 `torchtitan_npu.override.deepseek_v4_1.chat_dataloader.sft`，但 `torchtitan_npu/override/README.md` 的 V4.1 目录树（131 行附近）和入口表（488 行附近）以及 `examples/deepseek_v4_1/readme.md` 都只列了 `vision_language_dataloader.sft`，用户无法发现这条文本 SFT 路径。请补 README 的目录树与入口表行（target `AlignedHuggingfaceDataloader.Config`、replacement `DeepSeekV41ChatDataLoader.Config`、要求 `--dataloader.dataset-path` 指向 JSON/JSONL/Parquet），并在示例 readme 的 SFT 说明里给出启用命令。 问题编号：R1649-005 <!-- pilot-issue:1046:5 --> <!-- pilot-review:5980f038168b432bba41755ce5afbd7a:2dc8d222800eb97e09d4249a --> 审查版本：`b114ed7b1d9ccc24de70991e74631eccd5e9fc50`",
+                "createdAt": "2026-12-23T18:57:29+08:00"
+              },
+              {
+                "type": "MR评价",
+                "author": "xuyujun",
+                "path": "",
+                "body": "【MR评价】评价分数:4, 评价意见：为 0.3.0 分支的 DeepSeek-V4.1 补齐了纯文本长序列 SFT 独立数据路径，复用 CPT packing、文档对齐与 CP 拓扑，对模型及现有图文 SFT 路径零侵入。实现细节扎实（worker 惰性加载官方 encoding、state_dict 缓冲拷贝、零宽 EOS 监督恢复与 tool_calls 区间双向校验），历史检视意见全部闭环，且提供了 4 版官方 encoding 校验、A5 8P 64K 收敛与 A3 8K 重载自回归解码等充分端到端证据，CI 门禁全绿，建议合入。 编码规范遵守度：优秀，单 commit 干净规范，代码风格、版权头、ruff 排序及 `override/README.md`、`examples/deepseek_v4_1/readme.md` 文档同步完整； 代码设计：优秀，沿用 `@override` 精确替换 `AlignedHuggingfaceDataloader.Config` 的插件仓范式，显式透传 `per_doc_alignment` 与 `sample_processor`，通过 `partial` 工厂避免动态加载模块在多进程 worker 中序列化失败，纯文本与多模态编码路径边界清晰； DT质量：优秀，新增 `test_text_sft.py` 完整覆盖角色归一化、图像拒绝、tools 注入、对齐打包、空分片异常、零宽 EOS 与 tool_calls 监督等核心契约，并结合多版本官方 encoding 校验及 64K/8K 真实 NPU 训练与解码重载验证;",
+                "createdAt": "2026-12-24T11:44:21+08:00"
+              }
+            ]
+          },
           {
             "id": 1529,
             "title": "[ci] Select tests from the PR file list",
@@ -138364,9 +138754,9 @@
             "poor_prs": 0,
             "excellent_prs": 0,
             "review_comments": 742,
-            "scored_prs": 76,
+            "scored_prs": 78,
             "scored_poor": 9,
-            "scored_excellent": 9,
+            "scored_excellent": 11,
             "nonstandard_prs": 53,
             "review_prs": 181
           },
@@ -138378,32 +138768,32 @@
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 442,
+            "review_comments": 448,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
             "nonstandard_prs": 0,
-            "review_prs": 178
+            "review_prs": 180
           },
           {
             "name": "zhaowei1936",
-            "submit_prs": 24,
-            "submit_lines": 5008,
-            "received_reviews": 68,
-            "rated_prs": 8,
+            "submit_prs": 26,
+            "submit_lines": 5252,
+            "received_reviews": 70,
+            "rated_prs": 9,
             "poor_prs": 0,
-            "excellent_prs": 2,
+            "excellent_prs": 3,
             "review_comments": 109,
             "scored_prs": 6,
             "scored_poor": 0,
             "scored_excellent": 2,
-            "nonstandard_prs": 48,
+            "nonstandard_prs": 49,
             "review_prs": 33
           },
           {
             "name": "hitwdy",
-            "submit_prs": 43,
-            "submit_lines": 67491,
+            "submit_prs": 44,
+            "submit_lines": 67726,
             "received_reviews": 252,
             "rated_prs": 16,
             "poor_prs": 0,
@@ -138423,12 +138813,12 @@
             "rated_prs": 11,
             "poor_prs": 0,
             "excellent_prs": 3,
-            "review_comments": 56,
+            "review_comments": 57,
             "scored_prs": 11,
             "scored_poor": 1,
             "scored_excellent": 3,
-            "nonstandard_prs": 75,
-            "review_prs": 20
+            "nonstandard_prs": 76,
+            "review_prs": 21
           },
           {
             "name": "mystri",
@@ -138656,6 +139046,21 @@
             "review_prs": 2
           },
           {
+            "name": "botcanlearn",
+            "submit_prs": 8,
+            "submit_lines": 12585,
+            "received_reviews": 54,
+            "rated_prs": 3,
+            "poor_prs": 0,
+            "excellent_prs": 1,
+            "review_comments": 0,
+            "scored_prs": 0,
+            "scored_poor": 0,
+            "scored_excellent": 0,
+            "nonstandard_prs": 0,
+            "review_prs": 0
+          },
+          {
             "name": "zhangjianshe",
             "submit_prs": 7,
             "submit_lines": 2687,
@@ -138684,21 +139089,6 @@
             "scored_excellent": 0,
             "nonstandard_prs": 0,
             "review_prs": 1
-          },
-          {
-            "name": "botcanlearn",
-            "submit_prs": 7,
-            "submit_lines": 12130,
-            "received_reviews": 49,
-            "rated_prs": 2,
-            "poor_prs": 0,
-            "excellent_prs": 0,
-            "review_comments": 0,
-            "scored_prs": 0,
-            "scored_poor": 0,
-            "scored_excellent": 0,
-            "nonstandard_prs": 0,
-            "review_prs": 0
           },
           {
             "name": "huangjiaxin_1",
@@ -139407,14 +139797,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -156459,14 +156849,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -166667,14 +167057,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -169745,14 +170135,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       }
@@ -169840,15 +170230,145 @@
           ]
         },
         "metrics": {
-          "mergedPrs": 699,
-          "lines": 1153248,
-          "reviewComments": 3059,
-          "ratedPrs": 282,
+          "mergedPrs": 703,
+          "lines": 1154182,
+          "reviewComments": 3066,
+          "ratedPrs": 284,
           "averageScore": 3.01,
           "poorPrs": 31,
-          "excellentPrs": 39
+          "excellentPrs": 41
         },
         "prs": [
+          {
+            "id": 1650,
+            "title": "fix(override): keep HostSparse step active after base swap containers initialize",
+            "author": "zhaowei1936",
+            "mergedAt": "2026-12-24T17:39:56+08:00",
+            "lines": 174,
+            "reviews": 1,
+            "score": 4.0,
+            "reviewer": "xuyujun",
+            "level": "优秀",
+            "summary": "【MR评价】评价分数:4, 评价意见：根因定位精准，修复最小且严谨，解决了 PyTorch `Optimizer._patch_step_function()` 污染 dense swap 基类 `__dict__` 导致 HostSparse 稀疏表静默跳过更新的隐蔽缺陷；独立干净子进程回归单测与实卡局部/整网精度验证充分，满足合入要求。 编码规范遵守度：单提交结构清晰、代码风格与注释规范，PR 描述、精度验证表格与 Checklist 完整，CI 门禁全部通过； 代码设计：通过共用的 `_delegate_host_sparse_step` 动态代理保持了 `state_dict`/`load_state_dict` MRO 与 checkpoint 兼容性，同时兼顾运行时 `patch.object` 拦截与 `profile_hook_step` 去重（解包 `__wrapped__`），改动克制且复用性好； DT质量：采用 `run_isolated_python` 在干净进程内复现真实 `_patch_step_function()` 路径，参数化覆盖 `virtual` 与 `swap_optimizer`，同时校验 dense/sparse 逐位一致、`pending_sparse_grad` 清理、动态 patch 拦截与 post-hook 单次触发，隔离性与覆盖度优秀;",
+            "nonstandardReviewer": "",
+            "nonstandardReason": "",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1650",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/override/common/test_swap_optimizer.py:5",
+                "body": "**缺少精度验证结果** 本 PR 修改了可能影响数值结果的代码路径，但 PR 描述中没有看到精度验证结果及精度是否正常的说明。 请参考 [精度对齐开发指南](../blob/master/docs/developer_guides/numerical_alignment.md) 完成精度验证， 并将验证结果（对齐目标、指标数值、是否满足阈值）写入 PR 描述。 问题编号：R1650-001 <!-- pilot-issue:1048:1 --> <!-- pilot-review:73affdcdcc304cfcb5061626d4369a47:ff7e3083c1c5184f75fd2871 --> 审查版本：`eceaa0d17979c5f518272e5f054a0df7c67b79c8`",
+                "createdAt": "2026-12-23T21:51:56+08:00"
+              },
+              {
+                "type": "MR评价",
+                "author": "xuyujun",
+                "path": "",
+                "body": "【MR评价】评价分数:4, 评价意见：根因定位精准，修复最小且严谨，解决了 PyTorch `Optimizer._patch_step_function()` 污染 dense swap 基类 `__dict__` 导致 HostSparse 稀疏表静默跳过更新的隐蔽缺陷；独立干净子进程回归单测与实卡局部/整网精度验证充分，满足合入要求。 编码规范遵守度：单提交结构清晰、代码风格与注释规范，PR 描述、精度验证表格与 Checklist 完整，CI 门禁全部通过； 代码设计：通过共用的 `_delegate_host_sparse_step` 动态代理保持了 `state_dict`/`load_state_dict` MRO 与 checkpoint 兼容性，同时兼顾运行时 `patch.object` 拦截与 `profile_hook_step` 去重（解包 `__wrapped__`），改动克制且复用性好； DT质量：采用 `run_isolated_python` 在干净进程内复现真实 `_patch_step_function()` 路径，参数化覆盖 `virtual` 与 `swap_optimizer`，同时校验 dense/sparse 逐位一致、`pending_sparse_grad` 清理、动态 patch 拦截与 post-hook 单次触发，隔离性与覆盖度优秀;",
+                "createdAt": "2026-12-24T17:06:46+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1656,
+            "title": "fix(ci): grant cold-start timeout budget to first runnable A5 integration case",
+            "author": "zhaowei1936",
+            "mergedAt": "2026-12-24T15:40:24+08:00",
+            "lines": 70,
+            "reviews": 1,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "lrwei0709",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1656",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "lrwei0709",
+                "path": "tests/unit_tests/tooling/test_pr_test_selection.py",
+                "body": "这个用例有什么意义，似乎看护了过细的实际用例名称",
+                "createdAt": "2026-12-24T11:05:51+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1658,
+            "title": "[feat] Optimize DeepSeek-V4.1 A5 4K natural-routing training",
+            "author": "hitwdy",
+            "mergedAt": "2026-12-24T15:36:19+08:00",
+            "lines": 235,
+            "reviews": 0,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "zhaowei1936",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1658",
+            "detail": []
+          },
+          {
+            "id": 1649,
+            "title": "[feat] 030 分支新增 dsv41 文本长序列 SFT 独立路径",
+            "author": "botcanlearn",
+            "mergedAt": "2026-12-24T15:08:31+08:00",
+            "lines": 455,
+            "reviews": 5,
+            "score": 4.0,
+            "reviewer": "xuyujun",
+            "level": "优秀",
+            "summary": "【MR评价】评价分数:4, 评价意见：为 0.3.0 分支的 DeepSeek-V4.1 补齐了纯文本长序列 SFT 独立数据路径，复用 CPT packing、文档对齐与 CP 拓扑，对模型及现有图文 SFT 路径零侵入。实现细节扎实（worker 惰性加载官方 encoding、state_dict 缓冲拷贝、零宽 EOS 监督恢复与 tool_calls 区间双向校验），历史检视意见全部闭环，且提供了 4 版官方 encoding 校验、A5 8P 64K 收敛与 A3 8K 重载自回归解码等充分端到端证据，CI 门禁全绿，建议合入。 编码规范遵守度：优秀，单 commit 干净规范，代码风格、版权头、ruff 排序及 `override/README.md`、`examples/deepseek_v4_1/readme.md` 文档同步完整； 代码设计：优秀，沿用 `@override` 精确替换 `AlignedHuggingfaceDataloader.Config` 的插件仓范式，显式透传 `per_doc_alignment` 与 `sample_processor`，通过 `partial` 工厂避免动态加载模块在多进程 worker 中序列化失败，纯文本与多模态编码路径边界清晰； DT质量：优秀，新增 `test_text_sft.py` 完整覆盖角色归一化、图像拒绝、tools 注入、对齐打包、空分片异常、零宽 EOS 与 tool_calls 监督等核心契约，并结合多版本官方 encoding 校验及 64K/8K 真实 NPU 训练与解码重载验证;",
+            "nonstandardReviewer": "",
+            "nonstandardReason": "",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1649",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/models/deepseek_v4_1/chat_dataset.py:2",
+                "body": "**缺少精度验证结果** 本 PR 修改了可能影响数值结果的代码路径，但 PR 描述中没有看到精度验证结果及精度是否正常的说明。 请参考 [精度对齐开发指南](../blob/master/docs/developer_guides/numerical_alignment.md) 完成精度验证， 并将验证结果（对齐目标、指标数值、是否满足阈值）写入 PR 描述。 问题编号：R1649-001 <!-- pilot-issue:1046:1 --> <!-- pilot-review:5980f038168b432bba41755ce5afbd7a:5eb22107aeccc02fdf306ccb --> 审查版本：`b114ed7b1d9ccc24de70991e74631eccd5e9fc50`",
+                "createdAt": "2026-12-23T18:57:19+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/models/deepseek_v4_1/chat_dataset.py:15",
+                "body": "实际位置是 `torchtitan_npu/models/deepseek_v4_1/chat_dataset.py:15-22`。 一般(S2): 【代码检查】`ruff check --line-length 120` 实测报 I001：`from datasets import Dataset, load_dataset` 被放到 `torchtitan` 导入之后的独立分组，和同目录 `deepseek_v4/chat_dataset.py` 的分组不一致。仓库 pre-commit/codecheck 会跑 ruff，这会直接失败。把 `datasets` 移到第三方分组（`tyro` 之后、`torchtitan` 之前）即可。 问题编号：R1649-002 <!-- pilot-issue:1046:2 --> <!-- pilot-review:5980f038168b432bba41755ce5afbd7a:378b05c4e7fb6d32c57b54d7 --> 审查版本：`b114ed7b1d9ccc24de70991e74631eccd5e9fc50`",
+                "createdAt": "2026-12-23T18:57:22+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/models/deepseek_v4_1/chat_dataset.py:56",
+                "body": "一般(S2): 【测试】新增的 `DeepSeekV41ChatDataset` / `DeepSeekV41ChatDataLoader` 以及 `override/deepseek_v4_1/chat_dataloader.py` 的 `sft` 在整个仓库没有任何测试引用（`rg` 只命中生产代码），按仓库测试规则属于覆盖缺口。建议补 CPU UT：1）`_text_messages` 角色别名、图像拒绝、tools 注入；2）超长/全 mask 丢弃与 `infinite=True` 下全无效分片抛 `ValueError`；3）`pad_segments_to_multiple` 后 packed row 长度、labels 前缀与 pad 为 IGNORE_INDEX；4）仿 `tests/unit_tests/override/deepseek_v4/test_chat_dataloader_override.py` 验证新 override 命中 `AlignedHuggingfaceDataloader.Config` 且保留 `per_doc_alignment`。 问题编号：R1649-003 <!-- pilot-issue:1046:3 --> <!-- pilot-review:5980f038168b432bba41755ce5afbd7a:f555b876354fc4c6440d3dec --> 审查版本：`b114ed7b1d9ccc24de70991e74631eccd5e9fc50`",
+                "createdAt": "2026-12-23T18:57:24+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/models/deepseek_v4_1/vision/language_encoder.py:183",
+                "body": "实际位置是 `torchtitan_npu/models/deepseek_v4_1/vision/language_encoder.py:180-181`。 一般(S2): 文本路径（`image_spans` 为空）改成 `cuts = []` 后，下方循环只剩 `(len(prompt), len(prompt))` 一个边界，`start == end and any(span_end == end ...)` 的 EOS 兜底标记只对结束于 prompt 末尾的最后一个 assistant span 生效；中间 assistant 轮次的 span 结束点不再有 `(end, end)` 零长度 cut。若 tokenizer 对 EOS 这类特殊 token 不给有效字符 offset（原兜底分支存在的场景），中间轮次的 EOS 标签会静默丢失，模型不再学习在这些轮次结束。建议保留每个 assistant span 的 `(end, end)` 零长度 cut，或把 EOS 兜底改为按每个 span 的 `end` 处理。 问题编号：R1649-004 <!-- pilot-issue:1046:4 --> <!-- pilot-review:5980f038168b432bba41755ce5afbd7a:b1033ed1b717fd5f269b13ed --> 审查版本：`b114ed7b1d9ccc24de70991e74631eccd5e9fc50`",
+                "createdAt": "2026-12-23T18:57:26+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/override/deepseek_v4_1/chat_dataloader.py:16",
+                "body": "实际位置是 `torchtitan_npu/override/deepseek_v4_1/chat_dataloader.py:16-23`。 一般(S2): 【文档同步】新增公开 override 入口 `torchtitan_npu.override.deepseek_v4_1.chat_dataloader.sft`，但 `torchtitan_npu/override/README.md` 的 V4.1 目录树（131 行附近）和入口表（488 行附近）以及 `examples/deepseek_v4_1/readme.md` 都只列了 `vision_language_dataloader.sft`，用户无法发现这条文本 SFT 路径。请补 README 的目录树与入口表行（target `AlignedHuggingfaceDataloader.Config`、replacement `DeepSeekV41ChatDataLoader.Config`、要求 `--dataloader.dataset-path` 指向 JSON/JSONL/Parquet），并在示例 readme 的 SFT 说明里给出启用命令。 问题编号：R1649-005 <!-- pilot-issue:1046:5 --> <!-- pilot-review:5980f038168b432bba41755ce5afbd7a:2dc8d222800eb97e09d4249a --> 审查版本：`b114ed7b1d9ccc24de70991e74631eccd5e9fc50`",
+                "createdAt": "2026-12-23T18:57:29+08:00"
+              },
+              {
+                "type": "MR评价",
+                "author": "xuyujun",
+                "path": "",
+                "body": "【MR评价】评价分数:4, 评价意见：为 0.3.0 分支的 DeepSeek-V4.1 补齐了纯文本长序列 SFT 独立数据路径，复用 CPT packing、文档对齐与 CP 拓扑，对模型及现有图文 SFT 路径零侵入。实现细节扎实（worker 惰性加载官方 encoding、state_dict 缓冲拷贝、零宽 EOS 监督恢复与 tool_calls 区间双向校验），历史检视意见全部闭环，且提供了 4 版官方 encoding 校验、A5 8P 64K 收敛与 A3 8K 重载自回归解码等充分端到端证据，CI 门禁全绿，建议合入。 编码规范遵守度：优秀，单 commit 干净规范，代码风格、版权头、ruff 排序及 `override/README.md`、`examples/deepseek_v4_1/readme.md` 文档同步完整； 代码设计：优秀，沿用 `@override` 精确替换 `AlignedHuggingfaceDataloader.Config` 的插件仓范式，显式透传 `per_doc_alignment` 与 `sample_processor`，通过 `partial` 工厂避免动态加载模块在多进程 worker 中序列化失败，纯文本与多模态编码路径边界清晰； DT质量：优秀，新增 `test_text_sft.py` 完整覆盖角色归一化、图像拒绝、tools 注入、对齐打包、空分片异常、零宽 EOS 与 tool_calls 监督等核心契约，并结合多版本官方 encoding 校验及 64K/8K 真实 NPU 训练与解码重载验证;",
+                "createdAt": "2026-12-24T11:44:21+08:00"
+              }
+            ]
+          },
           {
             "id": 1529,
             "title": "[ci] Select tests from the PR file list",
@@ -205128,9 +205648,9 @@
             "poor_prs": 0,
             "excellent_prs": 2,
             "review_comments": 1000,
-            "scored_prs": 137,
+            "scored_prs": 139,
             "scored_poor": 19,
-            "scored_excellent": 13,
+            "scored_excellent": 15,
             "nonstandard_prs": 85,
             "review_prs": 281
           },
@@ -205142,12 +205662,12 @@
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 499,
+            "review_comments": 505,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
             "nonstandard_prs": 0,
-            "review_prs": 222
+            "review_prs": 224
           },
           {
             "name": "depeng1994",
@@ -205172,32 +205692,32 @@
             "rated_prs": 17,
             "poor_prs": 0,
             "excellent_prs": 3,
-            "review_comments": 262,
+            "review_comments": 263,
             "scored_prs": 59,
             "scored_poor": 7,
             "scored_excellent": 11,
-            "nonstandard_prs": 99,
-            "review_prs": 54
+            "nonstandard_prs": 100,
+            "review_prs": 55
           },
           {
             "name": "zhaowei1936",
-            "submit_prs": 42,
-            "submit_lines": 10745,
-            "received_reviews": 124,
-            "rated_prs": 19,
+            "submit_prs": 44,
+            "submit_lines": 10989,
+            "received_reviews": 126,
+            "rated_prs": 20,
             "poor_prs": 0,
-            "excellent_prs": 2,
+            "excellent_prs": 3,
             "review_comments": 137,
             "scored_prs": 22,
             "scored_poor": 1,
             "scored_excellent": 3,
-            "nonstandard_prs": 55,
+            "nonstandard_prs": 56,
             "review_prs": 47
           },
           {
             "name": "hitwdy",
-            "submit_prs": 68,
-            "submit_lines": 81497,
+            "submit_prs": 69,
+            "submit_lines": 81732,
             "received_reviews": 325,
             "rated_prs": 33,
             "poor_prs": 0,
@@ -205391,12 +205911,12 @@
           },
           {
             "name": "botcanlearn",
-            "submit_prs": 15,
-            "submit_lines": 14423,
-            "received_reviews": 82,
-            "rated_prs": 6,
+            "submit_prs": 16,
+            "submit_lines": 14878,
+            "received_reviews": 87,
+            "rated_prs": 7,
             "poor_prs": 1,
-            "excellent_prs": 1,
+            "excellent_prs": 2,
             "review_comments": 0,
             "scored_prs": 0,
             "scored_poor": 0,
@@ -206636,14 +207156,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       },
@@ -219606,14 +220126,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       }
@@ -219701,15 +220221,145 @@
           ]
         },
         "metrics": {
-          "mergedPrs": 993,
-          "lines": 1425473,
-          "reviewComments": 3875,
-          "ratedPrs": 492,
-          "averageScore": 3.01,
+          "mergedPrs": 997,
+          "lines": 1426407,
+          "reviewComments": 3882,
+          "ratedPrs": 494,
+          "averageScore": 3.02,
           "poorPrs": 41,
-          "excellentPrs": 77
+          "excellentPrs": 79
         },
         "prs": [
+          {
+            "id": 1650,
+            "title": "fix(override): keep HostSparse step active after base swap containers initialize",
+            "author": "zhaowei1936",
+            "mergedAt": "2026-12-24T17:39:56+08:00",
+            "lines": 174,
+            "reviews": 1,
+            "score": 4.0,
+            "reviewer": "xuyujun",
+            "level": "优秀",
+            "summary": "【MR评价】评价分数:4, 评价意见：根因定位精准，修复最小且严谨，解决了 PyTorch `Optimizer._patch_step_function()` 污染 dense swap 基类 `__dict__` 导致 HostSparse 稀疏表静默跳过更新的隐蔽缺陷；独立干净子进程回归单测与实卡局部/整网精度验证充分，满足合入要求。 编码规范遵守度：单提交结构清晰、代码风格与注释规范，PR 描述、精度验证表格与 Checklist 完整，CI 门禁全部通过； 代码设计：通过共用的 `_delegate_host_sparse_step` 动态代理保持了 `state_dict`/`load_state_dict` MRO 与 checkpoint 兼容性，同时兼顾运行时 `patch.object` 拦截与 `profile_hook_step` 去重（解包 `__wrapped__`），改动克制且复用性好； DT质量：采用 `run_isolated_python` 在干净进程内复现真实 `_patch_step_function()` 路径，参数化覆盖 `virtual` 与 `swap_optimizer`，同时校验 dense/sparse 逐位一致、`pending_sparse_grad` 清理、动态 patch 拦截与 post-hook 单次触发，隔离性与覆盖度优秀;",
+            "nonstandardReviewer": "",
+            "nonstandardReason": "",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1650",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/override/common/test_swap_optimizer.py:5",
+                "body": "**缺少精度验证结果** 本 PR 修改了可能影响数值结果的代码路径，但 PR 描述中没有看到精度验证结果及精度是否正常的说明。 请参考 [精度对齐开发指南](../blob/master/docs/developer_guides/numerical_alignment.md) 完成精度验证， 并将验证结果（对齐目标、指标数值、是否满足阈值）写入 PR 描述。 问题编号：R1650-001 <!-- pilot-issue:1048:1 --> <!-- pilot-review:73affdcdcc304cfcb5061626d4369a47:ff7e3083c1c5184f75fd2871 --> 审查版本：`eceaa0d17979c5f518272e5f054a0df7c67b79c8`",
+                "createdAt": "2026-12-23T21:51:56+08:00"
+              },
+              {
+                "type": "MR评价",
+                "author": "xuyujun",
+                "path": "",
+                "body": "【MR评价】评价分数:4, 评价意见：根因定位精准，修复最小且严谨，解决了 PyTorch `Optimizer._patch_step_function()` 污染 dense swap 基类 `__dict__` 导致 HostSparse 稀疏表静默跳过更新的隐蔽缺陷；独立干净子进程回归单测与实卡局部/整网精度验证充分，满足合入要求。 编码规范遵守度：单提交结构清晰、代码风格与注释规范，PR 描述、精度验证表格与 Checklist 完整，CI 门禁全部通过； 代码设计：通过共用的 `_delegate_host_sparse_step` 动态代理保持了 `state_dict`/`load_state_dict` MRO 与 checkpoint 兼容性，同时兼顾运行时 `patch.object` 拦截与 `profile_hook_step` 去重（解包 `__wrapped__`），改动克制且复用性好； DT质量：采用 `run_isolated_python` 在干净进程内复现真实 `_patch_step_function()` 路径，参数化覆盖 `virtual` 与 `swap_optimizer`，同时校验 dense/sparse 逐位一致、`pending_sparse_grad` 清理、动态 patch 拦截与 post-hook 单次触发，隔离性与覆盖度优秀;",
+                "createdAt": "2026-12-24T17:06:46+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1656,
+            "title": "fix(ci): grant cold-start timeout budget to first runnable A5 integration case",
+            "author": "zhaowei1936",
+            "mergedAt": "2026-12-24T15:40:24+08:00",
+            "lines": 70,
+            "reviews": 1,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "lrwei0709",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1656",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "lrwei0709",
+                "path": "tests/unit_tests/tooling/test_pr_test_selection.py",
+                "body": "这个用例有什么意义，似乎看护了过细的实际用例名称",
+                "createdAt": "2026-12-24T11:05:51+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1658,
+            "title": "[feat] Optimize DeepSeek-V4.1 A5 4K natural-routing training",
+            "author": "hitwdy",
+            "mergedAt": "2026-12-24T15:36:19+08:00",
+            "lines": 235,
+            "reviews": 0,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "zhaowei1936",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1658",
+            "detail": []
+          },
+          {
+            "id": 1649,
+            "title": "[feat] 030 分支新增 dsv41 文本长序列 SFT 独立路径",
+            "author": "botcanlearn",
+            "mergedAt": "2026-12-24T15:08:31+08:00",
+            "lines": 455,
+            "reviews": 5,
+            "score": 4.0,
+            "reviewer": "xuyujun",
+            "level": "优秀",
+            "summary": "【MR评价】评价分数:4, 评价意见：为 0.3.0 分支的 DeepSeek-V4.1 补齐了纯文本长序列 SFT 独立数据路径，复用 CPT packing、文档对齐与 CP 拓扑，对模型及现有图文 SFT 路径零侵入。实现细节扎实（worker 惰性加载官方 encoding、state_dict 缓冲拷贝、零宽 EOS 监督恢复与 tool_calls 区间双向校验），历史检视意见全部闭环，且提供了 4 版官方 encoding 校验、A5 8P 64K 收敛与 A3 8K 重载自回归解码等充分端到端证据，CI 门禁全绿，建议合入。 编码规范遵守度：优秀，单 commit 干净规范，代码风格、版权头、ruff 排序及 `override/README.md`、`examples/deepseek_v4_1/readme.md` 文档同步完整； 代码设计：优秀，沿用 `@override` 精确替换 `AlignedHuggingfaceDataloader.Config` 的插件仓范式，显式透传 `per_doc_alignment` 与 `sample_processor`，通过 `partial` 工厂避免动态加载模块在多进程 worker 中序列化失败，纯文本与多模态编码路径边界清晰； DT质量：优秀，新增 `test_text_sft.py` 完整覆盖角色归一化、图像拒绝、tools 注入、对齐打包、空分片异常、零宽 EOS 与 tool_calls 监督等核心契约，并结合多版本官方 encoding 校验及 64K/8K 真实 NPU 训练与解码重载验证;",
+            "nonstandardReviewer": "",
+            "nonstandardReason": "",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1649",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/models/deepseek_v4_1/chat_dataset.py:2",
+                "body": "**缺少精度验证结果** 本 PR 修改了可能影响数值结果的代码路径，但 PR 描述中没有看到精度验证结果及精度是否正常的说明。 请参考 [精度对齐开发指南](../blob/master/docs/developer_guides/numerical_alignment.md) 完成精度验证， 并将验证结果（对齐目标、指标数值、是否满足阈值）写入 PR 描述。 问题编号：R1649-001 <!-- pilot-issue:1046:1 --> <!-- pilot-review:5980f038168b432bba41755ce5afbd7a:5eb22107aeccc02fdf306ccb --> 审查版本：`b114ed7b1d9ccc24de70991e74631eccd5e9fc50`",
+                "createdAt": "2026-12-23T18:57:19+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/models/deepseek_v4_1/chat_dataset.py:15",
+                "body": "实际位置是 `torchtitan_npu/models/deepseek_v4_1/chat_dataset.py:15-22`。 一般(S2): 【代码检查】`ruff check --line-length 120` 实测报 I001：`from datasets import Dataset, load_dataset` 被放到 `torchtitan` 导入之后的独立分组，和同目录 `deepseek_v4/chat_dataset.py` 的分组不一致。仓库 pre-commit/codecheck 会跑 ruff，这会直接失败。把 `datasets` 移到第三方分组（`tyro` 之后、`torchtitan` 之前）即可。 问题编号：R1649-002 <!-- pilot-issue:1046:2 --> <!-- pilot-review:5980f038168b432bba41755ce5afbd7a:378b05c4e7fb6d32c57b54d7 --> 审查版本：`b114ed7b1d9ccc24de70991e74631eccd5e9fc50`",
+                "createdAt": "2026-12-23T18:57:22+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/models/deepseek_v4_1/chat_dataset.py:56",
+                "body": "一般(S2): 【测试】新增的 `DeepSeekV41ChatDataset` / `DeepSeekV41ChatDataLoader` 以及 `override/deepseek_v4_1/chat_dataloader.py` 的 `sft` 在整个仓库没有任何测试引用（`rg` 只命中生产代码），按仓库测试规则属于覆盖缺口。建议补 CPU UT：1）`_text_messages` 角色别名、图像拒绝、tools 注入；2）超长/全 mask 丢弃与 `infinite=True` 下全无效分片抛 `ValueError`；3）`pad_segments_to_multiple` 后 packed row 长度、labels 前缀与 pad 为 IGNORE_INDEX；4）仿 `tests/unit_tests/override/deepseek_v4/test_chat_dataloader_override.py` 验证新 override 命中 `AlignedHuggingfaceDataloader.Config` 且保留 `per_doc_alignment`。 问题编号：R1649-003 <!-- pilot-issue:1046:3 --> <!-- pilot-review:5980f038168b432bba41755ce5afbd7a:f555b876354fc4c6440d3dec --> 审查版本：`b114ed7b1d9ccc24de70991e74631eccd5e9fc50`",
+                "createdAt": "2026-12-23T18:57:24+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/models/deepseek_v4_1/vision/language_encoder.py:183",
+                "body": "实际位置是 `torchtitan_npu/models/deepseek_v4_1/vision/language_encoder.py:180-181`。 一般(S2): 文本路径（`image_spans` 为空）改成 `cuts = []` 后，下方循环只剩 `(len(prompt), len(prompt))` 一个边界，`start == end and any(span_end == end ...)` 的 EOS 兜底标记只对结束于 prompt 末尾的最后一个 assistant span 生效；中间 assistant 轮次的 span 结束点不再有 `(end, end)` 零长度 cut。若 tokenizer 对 EOS 这类特殊 token 不给有效字符 offset（原兜底分支存在的场景），中间轮次的 EOS 标签会静默丢失，模型不再学习在这些轮次结束。建议保留每个 assistant span 的 `(end, end)` 零长度 cut，或把 EOS 兜底改为按每个 span 的 `end` 处理。 问题编号：R1649-004 <!-- pilot-issue:1046:4 --> <!-- pilot-review:5980f038168b432bba41755ce5afbd7a:b1033ed1b717fd5f269b13ed --> 审查版本：`b114ed7b1d9ccc24de70991e74631eccd5e9fc50`",
+                "createdAt": "2026-12-23T18:57:26+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "torchtitan_npu/override/deepseek_v4_1/chat_dataloader.py:16",
+                "body": "实际位置是 `torchtitan_npu/override/deepseek_v4_1/chat_dataloader.py:16-23`。 一般(S2): 【文档同步】新增公开 override 入口 `torchtitan_npu.override.deepseek_v4_1.chat_dataloader.sft`，但 `torchtitan_npu/override/README.md` 的 V4.1 目录树（131 行附近）和入口表（488 行附近）以及 `examples/deepseek_v4_1/readme.md` 都只列了 `vision_language_dataloader.sft`，用户无法发现这条文本 SFT 路径。请补 README 的目录树与入口表行（target `AlignedHuggingfaceDataloader.Config`、replacement `DeepSeekV41ChatDataLoader.Config`、要求 `--dataloader.dataset-path` 指向 JSON/JSONL/Parquet），并在示例 readme 的 SFT 说明里给出启用命令。 问题编号：R1649-005 <!-- pilot-issue:1046:5 --> <!-- pilot-review:5980f038168b432bba41755ce5afbd7a:2dc8d222800eb97e09d4249a --> 审查版本：`b114ed7b1d9ccc24de70991e74631eccd5e9fc50`",
+                "createdAt": "2026-12-23T18:57:29+08:00"
+              },
+              {
+                "type": "MR评价",
+                "author": "xuyujun",
+                "path": "",
+                "body": "【MR评价】评价分数:4, 评价意见：为 0.3.0 分支的 DeepSeek-V4.1 补齐了纯文本长序列 SFT 独立数据路径，复用 CPT packing、文档对齐与 CP 拓扑，对模型及现有图文 SFT 路径零侵入。实现细节扎实（worker 惰性加载官方 encoding、state_dict 缓冲拷贝、零宽 EOS 监督恢复与 tool_calls 区间双向校验），历史检视意见全部闭环，且提供了 4 版官方 encoding 校验、A5 8P 64K 收敛与 A3 8K 重载自回归解码等充分端到端证据，CI 门禁全绿，建议合入。 编码规范遵守度：优秀，单 commit 干净规范，代码风格、版权头、ruff 排序及 `override/README.md`、`examples/deepseek_v4_1/readme.md` 文档同步完整； 代码设计：优秀，沿用 `@override` 精确替换 `AlignedHuggingfaceDataloader.Config` 的插件仓范式，显式透传 `per_doc_alignment` 与 `sample_processor`，通过 `partial` 工厂避免动态加载模块在多进程 worker 中序列化失败，纯文本与多模态编码路径边界清晰； DT质量：优秀，新增 `test_text_sft.py` 完整覆盖角色归一化、图像拒绝、tools 注入、对齐打包、空分片异常、零宽 EOS 与 tool_calls 监督等核心契约，并结合多版本官方 encoding 校验及 64K/8K 真实 NPU 训练与解码重载验证;",
+                "createdAt": "2026-12-24T11:44:21+08:00"
+              }
+            ]
+          },
           {
             "id": 1529,
             "title": "[ci] Select tests from the PR file list",
@@ -267268,9 +267918,9 @@
             "poor_prs": 0,
             "excellent_prs": 7,
             "review_comments": 1282,
-            "scored_prs": 191,
+            "scored_prs": 193,
             "scored_poor": 23,
-            "scored_excellent": 26,
+            "scored_excellent": 28,
             "nonstandard_prs": 103,
             "review_prs": 373
           },
@@ -267282,12 +267932,12 @@
             "rated_prs": 28,
             "poor_prs": 0,
             "excellent_prs": 8,
-            "review_comments": 356,
+            "review_comments": 357,
             "scored_prs": 156,
             "scored_poor": 11,
             "scored_excellent": 24,
-            "nonstandard_prs": 148,
-            "review_prs": 81
+            "nonstandard_prs": 149,
+            "review_prs": 82
           },
           {
             "name": "Messi8",
@@ -267297,12 +267947,12 @@
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 499,
+            "review_comments": 505,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
             "nonstandard_prs": 0,
-            "review_prs": 222
+            "review_prs": 224
           },
           {
             "name": "depeng1994",
@@ -267336,23 +267986,23 @@
           },
           {
             "name": "zhaowei1936",
-            "submit_prs": 52,
-            "submit_lines": 11551,
-            "received_reviews": 139,
-            "rated_prs": 27,
+            "submit_prs": 54,
+            "submit_lines": 11795,
+            "received_reviews": 141,
+            "rated_prs": 28,
             "poor_prs": 1,
-            "excellent_prs": 2,
+            "excellent_prs": 3,
             "review_comments": 153,
             "scored_prs": 40,
             "scored_poor": 1,
             "scored_excellent": 7,
-            "nonstandard_prs": 63,
+            "nonstandard_prs": 64,
             "review_prs": 61
           },
           {
             "name": "hitwdy",
-            "submit_prs": 102,
-            "submit_lines": 102022,
+            "submit_prs": 103,
+            "submit_lines": 102257,
             "received_reviews": 410,
             "rated_prs": 61,
             "poor_prs": 0,
@@ -267620,13 +268270,13 @@
             "review_prs": 0
           },
           {
-            "name": "zcklllyao",
+            "name": "botcanlearn",
             "submit_prs": 16,
-            "submit_lines": 6945,
-            "received_reviews": 73,
-            "rated_prs": 11,
-            "poor_prs": 2,
-            "excellent_prs": 0,
+            "submit_lines": 14878,
+            "received_reviews": 87,
+            "rated_prs": 7,
+            "poor_prs": 1,
+            "excellent_prs": 2,
             "review_comments": 0,
             "scored_prs": 0,
             "scored_poor": 0,
@@ -267635,13 +268285,13 @@
             "review_prs": 0
           },
           {
-            "name": "botcanlearn",
-            "submit_prs": 15,
-            "submit_lines": 14423,
-            "received_reviews": 82,
-            "rated_prs": 6,
-            "poor_prs": 1,
-            "excellent_prs": 1,
+            "name": "zcklllyao",
+            "submit_prs": 16,
+            "submit_lines": 6945,
+            "received_reviews": 73,
+            "rated_prs": 11,
+            "poor_prs": 2,
+            "excellent_prs": 0,
             "review_comments": 0,
             "scored_prs": 0,
             "scored_poor": 0,
@@ -269031,14 +269681,14 @@
           }
         ],
         "lastSync": {
-          "id": 198,
+          "id": 199,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-24T00:00:05.506657+08:00",
-          "finished_at": "2026-12-24T00:01:21.589103+08:00",
-          "window_start": "2026-12-23T00:00:00+08:00",
-          "window_end": "2026-12-24T00:00:00+08:00",
+          "started_at": "2026-12-25T00:00:05.531726+08:00",
+          "finished_at": "2026-12-25T00:00:18.363001+08:00",
+          "window_start": "2026-12-24T00:00:00+08:00",
+          "window_end": "2026-12-25T00:00:00+08:00",
           "status": "success",
-          "pr_count": 14,
+          "pr_count": 4,
           "error": null
         }
       }
