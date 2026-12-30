@@ -163,15 +163,154 @@
           ]
         },
         "metrics": {
-          "mergedPrs": 22,
-          "lines": 13850,
-          "reviewComments": 110,
-          "ratedPrs": 6,
-          "averageScore": 3.02,
+          "mergedPrs": 24,
+          "lines": 15918,
+          "reviewComments": 124,
+          "ratedPrs": 7,
+          "averageScore": 3.16,
           "poorPrs": 1,
-          "excellentPrs": 2
+          "excellentPrs": 3
         },
         "prs": [
+          {
+            "id": 1730,
+            "title": "[perf] 合并 DeepSeek-V4.1 的 QKV 与 RoPE 编译区域并优化分组输出投影",
+            "author": "mystri",
+            "mergedAt": "2026-12-30T21:03:58+08:00",
+            "lines": 87,
+            "reviews": 0,
+            "score": 4.0,
+            "reviewer": "xuyujun",
+            "level": "优秀",
+            "summary": "【MR评价】评价分数:4, 评价意见：高质量性能优化 PR，技术方案可接受，合入前只需将 2 个提交 squash 为单提交并保持 CI 通过。改动精准将 Q/K RoPE 合并入 QKV 局部编译区域，并在独立输出投影编译区域按 wo_a 分组序重排以触发 Inductor 原地旋转并消除拷贝，在 8 卡 A5 上取得稳定端到端收益（中位数每步节省 184 ms、约 1.18%），同时 100 步确定性训练逐位一致。 编码规范遵守度：代码风格整洁，CI 与全量 pre-commit 均已通过，torch_compile.md 文档与配方变更同步完整，PR 描述详实规范；仅需在合入前 squash 消除 stat/needs-squash； 代码设计：改动极小且解耦良好，通过 in_block 与编译状态判断将打包路径严格隔离在独立 `@local_compile` 区域内，eager、block_compile 与 GraphTrainer 路径保持零侵入，且与 BatchedLinear 内部布局衔接自然、无额外编译器补丁； DT质量：单测针对性强且隔离干净，使用分段位置索引覆盖了编译打包路径的前反向与权重梯度对齐，并通过 forward pre-hook 显式验证稀疏注意力与 wo_b 留在图外，同时辅以 100 步确定性整网逐位对齐和算子级性能拆解，验证充分;",
+            "nonstandardReviewer": "",
+            "nonstandardReason": "",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1730",
+            "detail": [
+              {
+                "type": "MR评价",
+                "author": "xuyujun",
+                "path": "",
+                "body": "【MR评价】评价分数:4, 评价意见：高质量性能优化 PR，技术方案可接受，合入前只需将 2 个提交 squash 为单提交并保持 CI 通过。改动精准将 Q/K RoPE 合并入 QKV 局部编译区域，并在独立输出投影编译区域按 wo_a 分组序重排以触发 Inductor 原地旋转并消除拷贝，在 8 卡 A5 上取得稳定端到端收益（中位数每步节省 184 ms、约 1.18%），同时 100 步确定性训练逐位一致。 编码规范遵守度：代码风格整洁，CI 与全量 pre-commit 均已通过，torch_compile.md 文档与配方变更同步完整，PR 描述详实规范；仅需在合入前 squash 消除 stat/needs-squash； 代码设计：改动极小且解耦良好，通过 in_block 与编译状态判断将打包路径严格隔离在独立 `@local_compile` 区域内，eager、block_compile 与 GraphTrainer 路径保持零侵入，且与 BatchedLinear 内部布局衔接自然、无额外编译器补丁； DT质量：单测针对性强且隔离干净，使用分段位置索引覆盖了编译打包路径的前反向与权重梯度对齐，并通过 forward pre-hook 显式验证稀疏注意力与 wo_b 留在图外，同时辅以 100 步确定性整网逐位对齐和算子级性能拆解，验证充分;",
+                "createdAt": "2026-12-30T21:03:42+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1685,
+            "title": "[test]  bert adapter squad dataset",
+            "author": "huangjiaxin_1",
+            "mergedAt": "2026-12-30T10:53:41+08:00",
+            "lines": 1981,
+            "reviews": 14,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "zhuofanshen",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1685",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "experiments/torchao-npu/tests/wrapper_tensors/test_int8_wrapper_tensor.py:2",
+                "body": "当前PR改动代码超过1k行，建议拆分PR后合入。 问题编号：R1685-001 <!-- pilot-issue:1082:1 --> <!-- pilot-review:01878ef2db174d7784e6de08fb1c46ca:4f0aaa2342022e3ff66f0e16 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:32:42+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/models/bert/test_squad.py:14",
+                "body": "实际位置是 `tests/unit_tests/models/bert/test_squad.py:13-14`。 严重(S1): 这里导入的 `_question_answering_loss` 在 `torchtitan_npu/models/bert/loss.py` 中不存在，`torchtitan_npu.models.bert.squad` 模块也不存在，pytest 收集阶段就会报 ImportError/ModuleNotFoundError，整个 bert 单测目录无法运行。建议先合入 SQuAD 生产实现（或在本 PR 补齐），否则先标记 skip/xfail 并登记待实现项。 问题编号：R1685-002 <!-- pilot-issue:1082:2 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:b20c95d987964c6599ba5472 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:44:49+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/models/bert/test_dataloader.py:19",
+                "body": "实际位置是 `tests/unit_tests/models/bert/test_dataloader.py:10-12`。 严重(S1): `BertQuestionAnsweringDataLoader` 不在 `torchtitan_npu/models/bert/dataloader.py`（当前只有 `BertClassificationDataLoader`/`BertPretrainingDataLoader`），导入即失败，整个文件无法收集。需要与生产实现一起合入或先补上该类。 问题编号：R1685-003 <!-- pilot-issue:1082:3 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:efc55f97fb2f6639f435a4d7 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:44:51+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/models/bert/test_loss.py:6",
+                "body": "严重(S1): `torchtitan_npu/models/bert/loss.py` 目前只有 `BertClassificationLoss`/`BertPreTrainingLoss`，没有 `BertQuestionAnsweringLoss`，导入即 ImportError。需要先实现 QA loss，或暂缓该测试。 问题编号：R1685-004 <!-- pilot-issue:1082:4 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:813bc0a88a18f5d11f431f4c --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:44:53+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/models/bert/test_activation.py:12",
+                "body": "严重(S1): `model_registry` 在 `torchtitan_npu/models/bert/__init__.py:152-153` 只接受 `classification`/`pretraining`，传入 `question_answering` 会直接抛 ValueError；同样的调用还出现在 `test_checkpoint.py:31` 和 `override/bert/test_attention.py:14`。这个 GELU 测试本身不依赖 QA task，建议改用默认分类 task 让现有实现可测；QA 相关测试等 `model_registry` 和 `qa_outputs` 实现后再加。 问题编号：R1685-005 <!-- pilot-issue:1082:5 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:7720b5abfe3789e1b6e6ae7c --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:44:55+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/extensions/adaptor/torchao/test_converter.py:189",
+                "body": "严重(S1): 这里把原来覆盖 `classification` 与 `pretraining` 的参数化用例改成只测 `question_answering`，而当前 `model_registry` 拒绝该 task，两个 W8A8 用例都会抛 ValueError；同时丢失了既有分类/预训练路径的 W8A8 FFN 包装覆盖。建议恢复原参数化，仅在 QA 实现就绪后追加 `question_answering`（211 行同理）。 问题编号：R1685-006 <!-- pilot-issue:1082:6 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:77339266a7641ee9995267ff --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:44:56+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/integration_tests/bert_train.sh:35",
+                "body": "严重(S1): 这里调用的 `examples/bert/bert_1p_squad.sh` 在当前仓库中不存在（`examples/` 下只有 `qwen3_5/run_qwen_sft.sh`），bash 会直接报 No such file or directory，三个 bert 集成用例都会失败。需要在本 PR 或生产 PR 中添加该启动脚本，并确认它接收两个数据文件路径、使用上述环境变量。 问题编号：R1685-007 <!-- pilot-issue:1082:7 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:af436020ee3e684bfb653b05 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:44:58+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/integration_tests/run_tests.py:84",
+                "body": "严重(S1): `build_bert_test_list()` 被加入默认 `models` suite，但 `tests/integration_tests/bert.py:20` 使用的 `CONFIG=bert_{size}_squad_{version}` 在 `torchtitan_npu_recipes/models/bert.py` 中没有对应工厂，且 `bert_train.sh` 依赖的启动脚本缺失。结果是默认 `models` 集成 suite 新增 3 个必失败用例，影响所有 PR 的全量集成作业。应先保证生产入口与 recipe 工厂存在，再并入默认 suite。 问题编号：R1685-008 <!-- pilot-issue:1082:8 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:dcdfb9b0526c30997909a760 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:45:00+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/recipes/test_bert_examples.py:80",
+                "body": "实际位置是 `tests/unit_tests/recipes/test_bert_examples.py:77-78`。 严重(S1): `_load` 默认加载 `torchtitan_npu_recipes.models.bert.bert_base_squad_v1`，当前 recipe 模块没有该工厂，ConfigLoader 会抛 ValueError；此外 88-89、156-163 行断言的 `load_mode=='fresh'`、`resume_path`、`max_query_length`、`include_metadata`、`early_stopping_patience`、`keep_latest_k==2`、`validator.freq==10_000`、`BERT_ACTIVATION_REMAT`、`BERT_KEEP_LATEST_K` 在当前配方/配置中都不存在或默认值不同。需与配方实现同步，否则该文件全部用例失败。 问题编号：R1685-009 <!-- pilot-issue:1082:9 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:d90216430517768b6696c3c9 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:45:02+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/integration_tests/bert.py:27",
+                "body": "一般(S2): v1 用例通过 `_write_squad`（74-80 行）只生成 1 条训练问答，但 `bert_train.sh` 设置 `BERT_GLOBAL_BATCH_SIZE=2`、`BERT_LOCAL_BATCH_SIZE=2`；现有 BERT 训练契约要求 `drop_last=True`，而 `dataloader.py:80-87` 在 `num_batches==0` 时直接抛 ValueError。即使生产实现补齐，v1 用例仍会在 dataloader 初始化失败。建议 v1 也生成至少 2 条可回答训练样本，或将 batch 改为 1。 问题编号：R1685-010 <!-- pilot-issue:1082:10 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:0d3b4a2c8c1088c3277713d9 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:45:04+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/integration_tests/bert.py:16",
+                "body": "一般(S2): 新增的 3 个 models 用例没有登记到 `tests/pr_test_mappings.py` 的 `CASES['models']` 与 `NPU_TARGETS`（`tests/integration_tests/bert.py`、`bert_train.sh` 也没有 NPU_TARGETS 规则）；同时 `models/bert/`、`override/bert/`、`recipes/test_bert_examples.py` 也未登记到 `CASES['unit']`。按 `tests/integration_tests/AGENTS.md` 和 `tests/AGENTS.md`，非空 PR 清单筛选时这些新用例不会因 bert 源码改动被自动选中（已模拟对 `torchtitan_npu/models/bert/model.py` 的变更返回 SKIP）。请同步登记用例特征与 NPU_TARGETS。 问题编号：R1685-011 <!-- pilot-issue:1082:11 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:e6dc6e3ede1f103eec934c85 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:45:05+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/smoke_tests/ops/test_bert_training_ops.py:26",
+                "body": "一般(S2): 新增 smoke 测试未在 `tests/pr_test_mappings.py` 的 `CASES['smoke']` 和 `NPU_TARGETS` 登记（`SOURCE_FEATURES` 中 bert 模型只有 `bert` 特征，但没有任何 smoke/models/unit 用例登记该特征），按 `tests/smoke_tests/AGENTS.md` 规则，后续 BERT 源码改动不会选中该测试；同时 115 行 W8A8 用例依赖当前缺失的 `torchao_npu.ops.int8_ops`。请在映射中登记测试及对应源码特征，并先补齐 int8 算子。 问题编号：R1685-012 <!-- pilot-issue:1082:12 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:6e1591dc79454d8d5b26aa19 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:45:07+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "experiments/torchao-npu/tests/wrapper_tensors/test_int8_wrapper_tensor.py:9",
+                "body": "实际位置是 `experiments/torchao-npu/tests/wrapper_tensors/test_int8_wrapper_tensor.py:8-9`。 一般(S2): 这个文件放在 `experiments/torchao-npu/tests/wrapper_tensors/`，但 `run_tests.sh` 的 cpu/device/integration 模式只收集 `tests/unit_tests`、`tests/device_tests`、`tests/integration_tests`，因此它不会被任何 CI 模式执行；且第 8 行导入的 `torchao_npu.quantization.quant_primitives.int8` 在仓库中不存在，`int8_wrapper_tensor.py:20` 运行时还依赖缺失的 `torchao_npu.ops.int8_ops`。该用例使用 `device='npu'` 与 inductor，建议补齐生产模块后移到 `tests/device_tests/wrapper_tensors/` 并登记到对应映射。 问题编号：R1685-013 <!-- pilot-issue:1082:13 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:e03c656f21f15831c83ecdd7 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:45:09+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/integration_tests/README.md:66",
+                "body": "一般(S2): 【文档同步】新增说明只写了 Base/Large 的 SQuAD 1.1 用例，实际 `build_bert_test_list()` 还包含 `bert_base_squad_v2_w8a8`（SQuAD 2.0 + W8A8_INT），且文中引用的 `examples/bert/bert_1p_squad.sh` 在当前仓库不存在。请补充第三个用例，并在启动脚本落地后再保留该入口描述。 问题编号：R1685-014 <!-- pilot-issue:1082:14 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:e520169dd9c707d1bf3a28f3 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:45:11+08:00"
+              }
+            ]
+          },
           {
             "id": 1721,
             "title": "[feat] Route V4.1 mHC reduce and RMSNorm through TileKernels",
@@ -1358,6 +1497,21 @@
         ],
         "contributors": [
           {
+            "name": "Messi8",
+            "submit_prs": 0,
+            "submit_lines": 0,
+            "received_reviews": 0,
+            "rated_prs": 0,
+            "poor_prs": 0,
+            "excellent_prs": 0,
+            "review_comments": 41,
+            "scored_prs": 0,
+            "scored_poor": 0,
+            "scored_excellent": 0,
+            "nonstandard_prs": 0,
+            "review_prs": 10
+          },
+          {
             "name": "xuyujun",
             "submit_prs": 3,
             "submit_lines": 1476,
@@ -1366,25 +1520,10 @@
             "poor_prs": 0,
             "excellent_prs": 1,
             "review_comments": 30,
-            "scored_prs": 5,
+            "scored_prs": 6,
             "scored_poor": 1,
-            "scored_excellent": 1,
+            "scored_excellent": 2,
             "nonstandard_prs": 1,
-            "review_prs": 9
-          },
-          {
-            "name": "Messi8",
-            "submit_prs": 0,
-            "submit_lines": 0,
-            "received_reviews": 0,
-            "rated_prs": 0,
-            "poor_prs": 0,
-            "excellent_prs": 0,
-            "review_comments": 27,
-            "scored_prs": 0,
-            "scored_poor": 0,
-            "scored_excellent": 0,
-            "nonstandard_prs": 0,
             "review_prs": 9
           },
           {
@@ -1444,14 +1583,14 @@
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
-            "nonstandard_prs": 1,
+            "nonstandard_prs": 2,
             "review_prs": 3
           },
           {
             "name": "huangjiaxin_1",
-            "submit_prs": 3,
-            "submit_lines": 5111,
-            "received_reviews": 23,
+            "submit_prs": 4,
+            "submit_lines": 7092,
+            "received_reviews": 37,
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
@@ -1538,6 +1677,21 @@
             "review_prs": 0
           },
           {
+            "name": "mystri",
+            "submit_prs": 1,
+            "submit_lines": 87,
+            "received_reviews": 0,
+            "rated_prs": 1,
+            "poor_prs": 0,
+            "excellent_prs": 1,
+            "review_comments": 0,
+            "scored_prs": 0,
+            "scored_poor": 0,
+            "scored_excellent": 0,
+            "nonstandard_prs": 0,
+            "review_prs": 0
+          },
+          {
             "name": "ninglee",
             "submit_prs": 1,
             "submit_lines": 60,
@@ -1614,14 +1768,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -6036,14 +6190,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -8514,14 +8668,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -11859,14 +12013,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -14248,14 +14402,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -17644,14 +17798,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -20088,14 +20242,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -21577,14 +21731,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -23586,14 +23740,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -25250,14 +25404,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -27572,14 +27726,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -28412,14 +28566,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -29559,14 +29713,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -32232,14 +32386,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -35050,14 +35204,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -37549,14 +37703,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -38848,14 +39002,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -40763,14 +40917,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -42765,14 +42919,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -44556,14 +44710,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -45971,14 +46125,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -46563,14 +46717,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -47492,14 +47646,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -48512,14 +48666,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -49373,14 +49527,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -50381,14 +50535,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -51716,14 +51870,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -52339,14 +52493,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -53662,14 +53816,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -55192,14 +55346,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -57168,14 +57322,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -58496,14 +58650,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -59224,14 +59378,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -60079,14 +60233,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -60932,14 +61086,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -61228,14 +61382,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -62109,14 +62263,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -62672,14 +62826,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -63824,14 +63978,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -64419,14 +64573,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -64769,14 +64923,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -65710,14 +65864,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -66167,14 +66321,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -66993,14 +67147,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -67254,14 +67408,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -67535,14 +67689,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -68268,14 +68422,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       }
@@ -68364,15 +68518,154 @@
           ]
         },
         "metrics": {
-          "mergedPrs": 194,
-          "lines": 269509,
-          "reviewComments": 1043,
-          "ratedPrs": 74,
-          "averageScore": 3.1,
+          "mergedPrs": 196,
+          "lines": 271577,
+          "reviewComments": 1057,
+          "ratedPrs": 75,
+          "averageScore": 3.11,
           "poorPrs": 10,
-          "excellentPrs": 18
+          "excellentPrs": 19
         },
         "prs": [
+          {
+            "id": 1730,
+            "title": "[perf] 合并 DeepSeek-V4.1 的 QKV 与 RoPE 编译区域并优化分组输出投影",
+            "author": "mystri",
+            "mergedAt": "2026-12-30T21:03:58+08:00",
+            "lines": 87,
+            "reviews": 0,
+            "score": 4.0,
+            "reviewer": "xuyujun",
+            "level": "优秀",
+            "summary": "【MR评价】评价分数:4, 评价意见：高质量性能优化 PR，技术方案可接受，合入前只需将 2 个提交 squash 为单提交并保持 CI 通过。改动精准将 Q/K RoPE 合并入 QKV 局部编译区域，并在独立输出投影编译区域按 wo_a 分组序重排以触发 Inductor 原地旋转并消除拷贝，在 8 卡 A5 上取得稳定端到端收益（中位数每步节省 184 ms、约 1.18%），同时 100 步确定性训练逐位一致。 编码规范遵守度：代码风格整洁，CI 与全量 pre-commit 均已通过，torch_compile.md 文档与配方变更同步完整，PR 描述详实规范；仅需在合入前 squash 消除 stat/needs-squash； 代码设计：改动极小且解耦良好，通过 in_block 与编译状态判断将打包路径严格隔离在独立 `@local_compile` 区域内，eager、block_compile 与 GraphTrainer 路径保持零侵入，且与 BatchedLinear 内部布局衔接自然、无额外编译器补丁； DT质量：单测针对性强且隔离干净，使用分段位置索引覆盖了编译打包路径的前反向与权重梯度对齐，并通过 forward pre-hook 显式验证稀疏注意力与 wo_b 留在图外，同时辅以 100 步确定性整网逐位对齐和算子级性能拆解，验证充分;",
+            "nonstandardReviewer": "",
+            "nonstandardReason": "",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1730",
+            "detail": [
+              {
+                "type": "MR评价",
+                "author": "xuyujun",
+                "path": "",
+                "body": "【MR评价】评价分数:4, 评价意见：高质量性能优化 PR，技术方案可接受，合入前只需将 2 个提交 squash 为单提交并保持 CI 通过。改动精准将 Q/K RoPE 合并入 QKV 局部编译区域，并在独立输出投影编译区域按 wo_a 分组序重排以触发 Inductor 原地旋转并消除拷贝，在 8 卡 A5 上取得稳定端到端收益（中位数每步节省 184 ms、约 1.18%），同时 100 步确定性训练逐位一致。 编码规范遵守度：代码风格整洁，CI 与全量 pre-commit 均已通过，torch_compile.md 文档与配方变更同步完整，PR 描述详实规范；仅需在合入前 squash 消除 stat/needs-squash； 代码设计：改动极小且解耦良好，通过 in_block 与编译状态判断将打包路径严格隔离在独立 `@local_compile` 区域内，eager、block_compile 与 GraphTrainer 路径保持零侵入，且与 BatchedLinear 内部布局衔接自然、无额外编译器补丁； DT质量：单测针对性强且隔离干净，使用分段位置索引覆盖了编译打包路径的前反向与权重梯度对齐，并通过 forward pre-hook 显式验证稀疏注意力与 wo_b 留在图外，同时辅以 100 步确定性整网逐位对齐和算子级性能拆解，验证充分;",
+                "createdAt": "2026-12-30T21:03:42+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1685,
+            "title": "[test]  bert adapter squad dataset",
+            "author": "huangjiaxin_1",
+            "mergedAt": "2026-12-30T10:53:41+08:00",
+            "lines": 1981,
+            "reviews": 14,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "zhuofanshen",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1685",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "experiments/torchao-npu/tests/wrapper_tensors/test_int8_wrapper_tensor.py:2",
+                "body": "当前PR改动代码超过1k行，建议拆分PR后合入。 问题编号：R1685-001 <!-- pilot-issue:1082:1 --> <!-- pilot-review:01878ef2db174d7784e6de08fb1c46ca:4f0aaa2342022e3ff66f0e16 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:32:42+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/models/bert/test_squad.py:14",
+                "body": "实际位置是 `tests/unit_tests/models/bert/test_squad.py:13-14`。 严重(S1): 这里导入的 `_question_answering_loss` 在 `torchtitan_npu/models/bert/loss.py` 中不存在，`torchtitan_npu.models.bert.squad` 模块也不存在，pytest 收集阶段就会报 ImportError/ModuleNotFoundError，整个 bert 单测目录无法运行。建议先合入 SQuAD 生产实现（或在本 PR 补齐），否则先标记 skip/xfail 并登记待实现项。 问题编号：R1685-002 <!-- pilot-issue:1082:2 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:b20c95d987964c6599ba5472 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:44:49+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/models/bert/test_dataloader.py:19",
+                "body": "实际位置是 `tests/unit_tests/models/bert/test_dataloader.py:10-12`。 严重(S1): `BertQuestionAnsweringDataLoader` 不在 `torchtitan_npu/models/bert/dataloader.py`（当前只有 `BertClassificationDataLoader`/`BertPretrainingDataLoader`），导入即失败，整个文件无法收集。需要与生产实现一起合入或先补上该类。 问题编号：R1685-003 <!-- pilot-issue:1082:3 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:efc55f97fb2f6639f435a4d7 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:44:51+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/models/bert/test_loss.py:6",
+                "body": "严重(S1): `torchtitan_npu/models/bert/loss.py` 目前只有 `BertClassificationLoss`/`BertPreTrainingLoss`，没有 `BertQuestionAnsweringLoss`，导入即 ImportError。需要先实现 QA loss，或暂缓该测试。 问题编号：R1685-004 <!-- pilot-issue:1082:4 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:813bc0a88a18f5d11f431f4c --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:44:53+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/models/bert/test_activation.py:12",
+                "body": "严重(S1): `model_registry` 在 `torchtitan_npu/models/bert/__init__.py:152-153` 只接受 `classification`/`pretraining`，传入 `question_answering` 会直接抛 ValueError；同样的调用还出现在 `test_checkpoint.py:31` 和 `override/bert/test_attention.py:14`。这个 GELU 测试本身不依赖 QA task，建议改用默认分类 task 让现有实现可测；QA 相关测试等 `model_registry` 和 `qa_outputs` 实现后再加。 问题编号：R1685-005 <!-- pilot-issue:1082:5 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:7720b5abfe3789e1b6e6ae7c --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:44:55+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/extensions/adaptor/torchao/test_converter.py:189",
+                "body": "严重(S1): 这里把原来覆盖 `classification` 与 `pretraining` 的参数化用例改成只测 `question_answering`，而当前 `model_registry` 拒绝该 task，两个 W8A8 用例都会抛 ValueError；同时丢失了既有分类/预训练路径的 W8A8 FFN 包装覆盖。建议恢复原参数化，仅在 QA 实现就绪后追加 `question_answering`（211 行同理）。 问题编号：R1685-006 <!-- pilot-issue:1082:6 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:77339266a7641ee9995267ff --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:44:56+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/integration_tests/bert_train.sh:35",
+                "body": "严重(S1): 这里调用的 `examples/bert/bert_1p_squad.sh` 在当前仓库中不存在（`examples/` 下只有 `qwen3_5/run_qwen_sft.sh`），bash 会直接报 No such file or directory，三个 bert 集成用例都会失败。需要在本 PR 或生产 PR 中添加该启动脚本，并确认它接收两个数据文件路径、使用上述环境变量。 问题编号：R1685-007 <!-- pilot-issue:1082:7 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:af436020ee3e684bfb653b05 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:44:58+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/integration_tests/run_tests.py:84",
+                "body": "严重(S1): `build_bert_test_list()` 被加入默认 `models` suite，但 `tests/integration_tests/bert.py:20` 使用的 `CONFIG=bert_{size}_squad_{version}` 在 `torchtitan_npu_recipes/models/bert.py` 中没有对应工厂，且 `bert_train.sh` 依赖的启动脚本缺失。结果是默认 `models` 集成 suite 新增 3 个必失败用例，影响所有 PR 的全量集成作业。应先保证生产入口与 recipe 工厂存在，再并入默认 suite。 问题编号：R1685-008 <!-- pilot-issue:1082:8 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:dcdfb9b0526c30997909a760 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:45:00+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/recipes/test_bert_examples.py:80",
+                "body": "实际位置是 `tests/unit_tests/recipes/test_bert_examples.py:77-78`。 严重(S1): `_load` 默认加载 `torchtitan_npu_recipes.models.bert.bert_base_squad_v1`，当前 recipe 模块没有该工厂，ConfigLoader 会抛 ValueError；此外 88-89、156-163 行断言的 `load_mode=='fresh'`、`resume_path`、`max_query_length`、`include_metadata`、`early_stopping_patience`、`keep_latest_k==2`、`validator.freq==10_000`、`BERT_ACTIVATION_REMAT`、`BERT_KEEP_LATEST_K` 在当前配方/配置中都不存在或默认值不同。需与配方实现同步，否则该文件全部用例失败。 问题编号：R1685-009 <!-- pilot-issue:1082:9 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:d90216430517768b6696c3c9 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:45:02+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/integration_tests/bert.py:27",
+                "body": "一般(S2): v1 用例通过 `_write_squad`（74-80 行）只生成 1 条训练问答，但 `bert_train.sh` 设置 `BERT_GLOBAL_BATCH_SIZE=2`、`BERT_LOCAL_BATCH_SIZE=2`；现有 BERT 训练契约要求 `drop_last=True`，而 `dataloader.py:80-87` 在 `num_batches==0` 时直接抛 ValueError。即使生产实现补齐，v1 用例仍会在 dataloader 初始化失败。建议 v1 也生成至少 2 条可回答训练样本，或将 batch 改为 1。 问题编号：R1685-010 <!-- pilot-issue:1082:10 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:0d3b4a2c8c1088c3277713d9 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:45:04+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/integration_tests/bert.py:16",
+                "body": "一般(S2): 新增的 3 个 models 用例没有登记到 `tests/pr_test_mappings.py` 的 `CASES['models']` 与 `NPU_TARGETS`（`tests/integration_tests/bert.py`、`bert_train.sh` 也没有 NPU_TARGETS 规则）；同时 `models/bert/`、`override/bert/`、`recipes/test_bert_examples.py` 也未登记到 `CASES['unit']`。按 `tests/integration_tests/AGENTS.md` 和 `tests/AGENTS.md`，非空 PR 清单筛选时这些新用例不会因 bert 源码改动被自动选中（已模拟对 `torchtitan_npu/models/bert/model.py` 的变更返回 SKIP）。请同步登记用例特征与 NPU_TARGETS。 问题编号：R1685-011 <!-- pilot-issue:1082:11 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:e6dc6e3ede1f103eec934c85 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:45:05+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/smoke_tests/ops/test_bert_training_ops.py:26",
+                "body": "一般(S2): 新增 smoke 测试未在 `tests/pr_test_mappings.py` 的 `CASES['smoke']` 和 `NPU_TARGETS` 登记（`SOURCE_FEATURES` 中 bert 模型只有 `bert` 特征，但没有任何 smoke/models/unit 用例登记该特征），按 `tests/smoke_tests/AGENTS.md` 规则，后续 BERT 源码改动不会选中该测试；同时 115 行 W8A8 用例依赖当前缺失的 `torchao_npu.ops.int8_ops`。请在映射中登记测试及对应源码特征，并先补齐 int8 算子。 问题编号：R1685-012 <!-- pilot-issue:1082:12 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:6e1591dc79454d8d5b26aa19 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:45:07+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "experiments/torchao-npu/tests/wrapper_tensors/test_int8_wrapper_tensor.py:9",
+                "body": "实际位置是 `experiments/torchao-npu/tests/wrapper_tensors/test_int8_wrapper_tensor.py:8-9`。 一般(S2): 这个文件放在 `experiments/torchao-npu/tests/wrapper_tensors/`，但 `run_tests.sh` 的 cpu/device/integration 模式只收集 `tests/unit_tests`、`tests/device_tests`、`tests/integration_tests`，因此它不会被任何 CI 模式执行；且第 8 行导入的 `torchao_npu.quantization.quant_primitives.int8` 在仓库中不存在，`int8_wrapper_tensor.py:20` 运行时还依赖缺失的 `torchao_npu.ops.int8_ops`。该用例使用 `device='npu'` 与 inductor，建议补齐生产模块后移到 `tests/device_tests/wrapper_tensors/` 并登记到对应映射。 问题编号：R1685-013 <!-- pilot-issue:1082:13 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:e03c656f21f15831c83ecdd7 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:45:09+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/integration_tests/README.md:66",
+                "body": "一般(S2): 【文档同步】新增说明只写了 Base/Large 的 SQuAD 1.1 用例，实际 `build_bert_test_list()` 还包含 `bert_base_squad_v2_w8a8`（SQuAD 2.0 + W8A8_INT），且文中引用的 `examples/bert/bert_1p_squad.sh` 在当前仓库不存在。请补充第三个用例，并在启动脚本落地后再保留该入口描述。 问题编号：R1685-014 <!-- pilot-issue:1082:14 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:e520169dd9c707d1bf3a28f3 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:45:11+08:00"
+              }
+            ]
+          },
           {
             "id": 1721,
             "title": "[feat] Route V4.1 mHC reduce and RMSNorm through TileKernels",
@@ -79486,9 +79779,9 @@
             "poor_prs": 0,
             "excellent_prs": 1,
             "review_comments": 413,
-            "scored_prs": 73,
+            "scored_prs": 74,
             "scored_poor": 10,
-            "scored_excellent": 17,
+            "scored_excellent": 18,
             "nonstandard_prs": 13,
             "review_prs": 91
           },
@@ -79500,12 +79793,12 @@
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 322,
+            "review_comments": 336,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
             "nonstandard_prs": 0,
-            "review_prs": 107
+            "review_prs": 108
           },
           {
             "name": "zhaowei1936",
@@ -79539,12 +79832,12 @@
           },
           {
             "name": "mystri",
-            "submit_prs": 14,
-            "submit_lines": 146841,
+            "submit_prs": 15,
+            "submit_lines": 146928,
             "received_reviews": 89,
-            "rated_prs": 3,
+            "rated_prs": 4,
             "poor_prs": 1,
-            "excellent_prs": 0,
+            "excellent_prs": 1,
             "review_comments": 28,
             "scored_prs": 0,
             "scored_poor": 0,
@@ -79564,7 +79857,7 @@
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
-            "nonstandard_prs": 11,
+            "nonstandard_prs": 12,
             "review_prs": 10
           },
           {
@@ -79688,6 +79981,21 @@
             "review_prs": 5
           },
           {
+            "name": "huangjiaxin_1",
+            "submit_prs": 8,
+            "submit_lines": 12653,
+            "received_reviews": 60,
+            "rated_prs": 0,
+            "poor_prs": 0,
+            "excellent_prs": 0,
+            "review_comments": 0,
+            "scored_prs": 0,
+            "scored_poor": 0,
+            "scored_excellent": 0,
+            "nonstandard_prs": 0,
+            "review_prs": 0
+          },
+          {
             "name": "weixin_69877254",
             "submit_prs": 7,
             "submit_lines": 1854,
@@ -79701,21 +80009,6 @@
             "scored_excellent": 0,
             "nonstandard_prs": 0,
             "review_prs": 1
-          },
-          {
-            "name": "huangjiaxin_1",
-            "submit_prs": 7,
-            "submit_lines": 10672,
-            "received_reviews": 46,
-            "rated_prs": 0,
-            "poor_prs": 0,
-            "excellent_prs": 0,
-            "review_comments": 0,
-            "scored_prs": 0,
-            "scored_poor": 0,
-            "scored_excellent": 0,
-            "nonstandard_prs": 0,
-            "review_prs": 0
           },
           {
             "name": "zhangguoguang",
@@ -80289,14 +80582,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -87456,14 +87749,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -93311,14 +93604,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -102053,14 +102346,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -108335,14 +108628,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -111328,14 +111621,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -115502,14 +115795,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -119543,14 +119836,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -122216,14 +122509,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -124087,14 +124380,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -125091,14 +125384,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -125824,14 +126117,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       }
@@ -125920,15 +126213,154 @@
           ]
         },
         "metrics": {
-          "mergedPrs": 448,
-          "lines": 503882,
-          "reviewComments": 2019,
-          "ratedPrs": 123,
-          "averageScore": 3.06,
+          "mergedPrs": 450,
+          "lines": 505950,
+          "reviewComments": 2033,
+          "ratedPrs": 124,
+          "averageScore": 3.07,
           "poorPrs": 12,
-          "excellentPrs": 24
+          "excellentPrs": 25
         },
         "prs": [
+          {
+            "id": 1730,
+            "title": "[perf] 合并 DeepSeek-V4.1 的 QKV 与 RoPE 编译区域并优化分组输出投影",
+            "author": "mystri",
+            "mergedAt": "2026-12-30T21:03:58+08:00",
+            "lines": 87,
+            "reviews": 0,
+            "score": 4.0,
+            "reviewer": "xuyujun",
+            "level": "优秀",
+            "summary": "【MR评价】评价分数:4, 评价意见：高质量性能优化 PR，技术方案可接受，合入前只需将 2 个提交 squash 为单提交并保持 CI 通过。改动精准将 Q/K RoPE 合并入 QKV 局部编译区域，并在独立输出投影编译区域按 wo_a 分组序重排以触发 Inductor 原地旋转并消除拷贝，在 8 卡 A5 上取得稳定端到端收益（中位数每步节省 184 ms、约 1.18%），同时 100 步确定性训练逐位一致。 编码规范遵守度：代码风格整洁，CI 与全量 pre-commit 均已通过，torch_compile.md 文档与配方变更同步完整，PR 描述详实规范；仅需在合入前 squash 消除 stat/needs-squash； 代码设计：改动极小且解耦良好，通过 in_block 与编译状态判断将打包路径严格隔离在独立 `@local_compile` 区域内，eager、block_compile 与 GraphTrainer 路径保持零侵入，且与 BatchedLinear 内部布局衔接自然、无额外编译器补丁； DT质量：单测针对性强且隔离干净，使用分段位置索引覆盖了编译打包路径的前反向与权重梯度对齐，并通过 forward pre-hook 显式验证稀疏注意力与 wo_b 留在图外，同时辅以 100 步确定性整网逐位对齐和算子级性能拆解，验证充分;",
+            "nonstandardReviewer": "",
+            "nonstandardReason": "",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1730",
+            "detail": [
+              {
+                "type": "MR评价",
+                "author": "xuyujun",
+                "path": "",
+                "body": "【MR评价】评价分数:4, 评价意见：高质量性能优化 PR，技术方案可接受，合入前只需将 2 个提交 squash 为单提交并保持 CI 通过。改动精准将 Q/K RoPE 合并入 QKV 局部编译区域，并在独立输出投影编译区域按 wo_a 分组序重排以触发 Inductor 原地旋转并消除拷贝，在 8 卡 A5 上取得稳定端到端收益（中位数每步节省 184 ms、约 1.18%），同时 100 步确定性训练逐位一致。 编码规范遵守度：代码风格整洁，CI 与全量 pre-commit 均已通过，torch_compile.md 文档与配方变更同步完整，PR 描述详实规范；仅需在合入前 squash 消除 stat/needs-squash； 代码设计：改动极小且解耦良好，通过 in_block 与编译状态判断将打包路径严格隔离在独立 `@local_compile` 区域内，eager、block_compile 与 GraphTrainer 路径保持零侵入，且与 BatchedLinear 内部布局衔接自然、无额外编译器补丁； DT质量：单测针对性强且隔离干净，使用分段位置索引覆盖了编译打包路径的前反向与权重梯度对齐，并通过 forward pre-hook 显式验证稀疏注意力与 wo_b 留在图外，同时辅以 100 步确定性整网逐位对齐和算子级性能拆解，验证充分;",
+                "createdAt": "2026-12-30T21:03:42+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1685,
+            "title": "[test]  bert adapter squad dataset",
+            "author": "huangjiaxin_1",
+            "mergedAt": "2026-12-30T10:53:41+08:00",
+            "lines": 1981,
+            "reviews": 14,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "zhuofanshen",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1685",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "experiments/torchao-npu/tests/wrapper_tensors/test_int8_wrapper_tensor.py:2",
+                "body": "当前PR改动代码超过1k行，建议拆分PR后合入。 问题编号：R1685-001 <!-- pilot-issue:1082:1 --> <!-- pilot-review:01878ef2db174d7784e6de08fb1c46ca:4f0aaa2342022e3ff66f0e16 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:32:42+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/models/bert/test_squad.py:14",
+                "body": "实际位置是 `tests/unit_tests/models/bert/test_squad.py:13-14`。 严重(S1): 这里导入的 `_question_answering_loss` 在 `torchtitan_npu/models/bert/loss.py` 中不存在，`torchtitan_npu.models.bert.squad` 模块也不存在，pytest 收集阶段就会报 ImportError/ModuleNotFoundError，整个 bert 单测目录无法运行。建议先合入 SQuAD 生产实现（或在本 PR 补齐），否则先标记 skip/xfail 并登记待实现项。 问题编号：R1685-002 <!-- pilot-issue:1082:2 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:b20c95d987964c6599ba5472 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:44:49+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/models/bert/test_dataloader.py:19",
+                "body": "实际位置是 `tests/unit_tests/models/bert/test_dataloader.py:10-12`。 严重(S1): `BertQuestionAnsweringDataLoader` 不在 `torchtitan_npu/models/bert/dataloader.py`（当前只有 `BertClassificationDataLoader`/`BertPretrainingDataLoader`），导入即失败，整个文件无法收集。需要与生产实现一起合入或先补上该类。 问题编号：R1685-003 <!-- pilot-issue:1082:3 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:efc55f97fb2f6639f435a4d7 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:44:51+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/models/bert/test_loss.py:6",
+                "body": "严重(S1): `torchtitan_npu/models/bert/loss.py` 目前只有 `BertClassificationLoss`/`BertPreTrainingLoss`，没有 `BertQuestionAnsweringLoss`，导入即 ImportError。需要先实现 QA loss，或暂缓该测试。 问题编号：R1685-004 <!-- pilot-issue:1082:4 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:813bc0a88a18f5d11f431f4c --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:44:53+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/models/bert/test_activation.py:12",
+                "body": "严重(S1): `model_registry` 在 `torchtitan_npu/models/bert/__init__.py:152-153` 只接受 `classification`/`pretraining`，传入 `question_answering` 会直接抛 ValueError；同样的调用还出现在 `test_checkpoint.py:31` 和 `override/bert/test_attention.py:14`。这个 GELU 测试本身不依赖 QA task，建议改用默认分类 task 让现有实现可测；QA 相关测试等 `model_registry` 和 `qa_outputs` 实现后再加。 问题编号：R1685-005 <!-- pilot-issue:1082:5 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:7720b5abfe3789e1b6e6ae7c --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:44:55+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/extensions/adaptor/torchao/test_converter.py:189",
+                "body": "严重(S1): 这里把原来覆盖 `classification` 与 `pretraining` 的参数化用例改成只测 `question_answering`，而当前 `model_registry` 拒绝该 task，两个 W8A8 用例都会抛 ValueError；同时丢失了既有分类/预训练路径的 W8A8 FFN 包装覆盖。建议恢复原参数化，仅在 QA 实现就绪后追加 `question_answering`（211 行同理）。 问题编号：R1685-006 <!-- pilot-issue:1082:6 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:77339266a7641ee9995267ff --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:44:56+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/integration_tests/bert_train.sh:35",
+                "body": "严重(S1): 这里调用的 `examples/bert/bert_1p_squad.sh` 在当前仓库中不存在（`examples/` 下只有 `qwen3_5/run_qwen_sft.sh`），bash 会直接报 No such file or directory，三个 bert 集成用例都会失败。需要在本 PR 或生产 PR 中添加该启动脚本，并确认它接收两个数据文件路径、使用上述环境变量。 问题编号：R1685-007 <!-- pilot-issue:1082:7 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:af436020ee3e684bfb653b05 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:44:58+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/integration_tests/run_tests.py:84",
+                "body": "严重(S1): `build_bert_test_list()` 被加入默认 `models` suite，但 `tests/integration_tests/bert.py:20` 使用的 `CONFIG=bert_{size}_squad_{version}` 在 `torchtitan_npu_recipes/models/bert.py` 中没有对应工厂，且 `bert_train.sh` 依赖的启动脚本缺失。结果是默认 `models` 集成 suite 新增 3 个必失败用例，影响所有 PR 的全量集成作业。应先保证生产入口与 recipe 工厂存在，再并入默认 suite。 问题编号：R1685-008 <!-- pilot-issue:1082:8 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:dcdfb9b0526c30997909a760 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:45:00+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/recipes/test_bert_examples.py:80",
+                "body": "实际位置是 `tests/unit_tests/recipes/test_bert_examples.py:77-78`。 严重(S1): `_load` 默认加载 `torchtitan_npu_recipes.models.bert.bert_base_squad_v1`，当前 recipe 模块没有该工厂，ConfigLoader 会抛 ValueError；此外 88-89、156-163 行断言的 `load_mode=='fresh'`、`resume_path`、`max_query_length`、`include_metadata`、`early_stopping_patience`、`keep_latest_k==2`、`validator.freq==10_000`、`BERT_ACTIVATION_REMAT`、`BERT_KEEP_LATEST_K` 在当前配方/配置中都不存在或默认值不同。需与配方实现同步，否则该文件全部用例失败。 问题编号：R1685-009 <!-- pilot-issue:1082:9 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:d90216430517768b6696c3c9 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:45:02+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/integration_tests/bert.py:27",
+                "body": "一般(S2): v1 用例通过 `_write_squad`（74-80 行）只生成 1 条训练问答，但 `bert_train.sh` 设置 `BERT_GLOBAL_BATCH_SIZE=2`、`BERT_LOCAL_BATCH_SIZE=2`；现有 BERT 训练契约要求 `drop_last=True`，而 `dataloader.py:80-87` 在 `num_batches==0` 时直接抛 ValueError。即使生产实现补齐，v1 用例仍会在 dataloader 初始化失败。建议 v1 也生成至少 2 条可回答训练样本，或将 batch 改为 1。 问题编号：R1685-010 <!-- pilot-issue:1082:10 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:0d3b4a2c8c1088c3277713d9 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:45:04+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/integration_tests/bert.py:16",
+                "body": "一般(S2): 新增的 3 个 models 用例没有登记到 `tests/pr_test_mappings.py` 的 `CASES['models']` 与 `NPU_TARGETS`（`tests/integration_tests/bert.py`、`bert_train.sh` 也没有 NPU_TARGETS 规则）；同时 `models/bert/`、`override/bert/`、`recipes/test_bert_examples.py` 也未登记到 `CASES['unit']`。按 `tests/integration_tests/AGENTS.md` 和 `tests/AGENTS.md`，非空 PR 清单筛选时这些新用例不会因 bert 源码改动被自动选中（已模拟对 `torchtitan_npu/models/bert/model.py` 的变更返回 SKIP）。请同步登记用例特征与 NPU_TARGETS。 问题编号：R1685-011 <!-- pilot-issue:1082:11 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:e6dc6e3ede1f103eec934c85 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:45:05+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/smoke_tests/ops/test_bert_training_ops.py:26",
+                "body": "一般(S2): 新增 smoke 测试未在 `tests/pr_test_mappings.py` 的 `CASES['smoke']` 和 `NPU_TARGETS` 登记（`SOURCE_FEATURES` 中 bert 模型只有 `bert` 特征，但没有任何 smoke/models/unit 用例登记该特征），按 `tests/smoke_tests/AGENTS.md` 规则，后续 BERT 源码改动不会选中该测试；同时 115 行 W8A8 用例依赖当前缺失的 `torchao_npu.ops.int8_ops`。请在映射中登记测试及对应源码特征，并先补齐 int8 算子。 问题编号：R1685-012 <!-- pilot-issue:1082:12 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:6e1591dc79454d8d5b26aa19 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:45:07+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "experiments/torchao-npu/tests/wrapper_tensors/test_int8_wrapper_tensor.py:9",
+                "body": "实际位置是 `experiments/torchao-npu/tests/wrapper_tensors/test_int8_wrapper_tensor.py:8-9`。 一般(S2): 这个文件放在 `experiments/torchao-npu/tests/wrapper_tensors/`，但 `run_tests.sh` 的 cpu/device/integration 模式只收集 `tests/unit_tests`、`tests/device_tests`、`tests/integration_tests`，因此它不会被任何 CI 模式执行；且第 8 行导入的 `torchao_npu.quantization.quant_primitives.int8` 在仓库中不存在，`int8_wrapper_tensor.py:20` 运行时还依赖缺失的 `torchao_npu.ops.int8_ops`。该用例使用 `device='npu'` 与 inductor，建议补齐生产模块后移到 `tests/device_tests/wrapper_tensors/` 并登记到对应映射。 问题编号：R1685-013 <!-- pilot-issue:1082:13 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:e03c656f21f15831c83ecdd7 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:45:09+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/integration_tests/README.md:66",
+                "body": "一般(S2): 【文档同步】新增说明只写了 Base/Large 的 SQuAD 1.1 用例，实际 `build_bert_test_list()` 还包含 `bert_base_squad_v2_w8a8`（SQuAD 2.0 + W8A8_INT），且文中引用的 `examples/bert/bert_1p_squad.sh` 在当前仓库不存在。请补充第三个用例，并在启动脚本落地后再保留该入口描述。 问题编号：R1685-014 <!-- pilot-issue:1082:14 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:e520169dd9c707d1bf3a28f3 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:45:11+08:00"
+              }
+            ]
+          },
           {
             "id": 1721,
             "title": "[feat] Route V4.1 mHC reduce and RMSNorm through TileKernels",
@@ -148470,9 +148902,9 @@
             "poor_prs": 0,
             "excellent_prs": 1,
             "review_comments": 833,
-            "scored_prs": 101,
+            "scored_prs": 102,
             "scored_poor": 11,
-            "scored_excellent": 17,
+            "scored_excellent": 18,
             "nonstandard_prs": 55,
             "review_prs": 200
           },
@@ -148484,12 +148916,12 @@
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 532,
+            "review_comments": 546,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
             "nonstandard_prs": 0,
-            "review_prs": 203
+            "review_prs": 204
           },
           {
             "name": "zhaowei1936",
@@ -148548,17 +148980,17 @@
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
-            "nonstandard_prs": 22,
+            "nonstandard_prs": 23,
             "review_prs": 27
           },
           {
             "name": "mystri",
-            "submit_prs": 34,
-            "submit_lines": 160704,
+            "submit_prs": 35,
+            "submit_lines": 160791,
             "received_reviews": 104,
-            "rated_prs": 7,
+            "rated_prs": 8,
             "poor_prs": 1,
-            "excellent_prs": 0,
+            "excellent_prs": 1,
             "review_comments": 50,
             "scored_prs": 0,
             "scored_poor": 0,
@@ -148747,11 +149179,11 @@
             "review_prs": 1
           },
           {
-            "name": "zhangguoguang",
+            "name": "huangjiaxin_1",
             "submit_prs": 11,
-            "submit_lines": 5066,
-            "received_reviews": 23,
-            "rated_prs": 3,
+            "submit_lines": 17616,
+            "received_reviews": 82,
+            "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
             "review_comments": 0,
@@ -148762,11 +149194,11 @@
             "review_prs": 0
           },
           {
-            "name": "huangjiaxin_1",
-            "submit_prs": 10,
-            "submit_lines": 15635,
-            "received_reviews": 68,
-            "rated_prs": 0,
+            "name": "zhangguoguang",
+            "submit_prs": 11,
+            "submit_lines": 5066,
+            "received_reviews": 23,
+            "rated_prs": 3,
             "poor_prs": 0,
             "excellent_prs": 0,
             "review_comments": 0,
@@ -149588,14 +150020,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -166641,14 +167073,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -176850,14 +177282,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -179929,14 +180361,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       }
@@ -180025,15 +180457,154 @@
           ]
         },
         "metrics": {
-          "mergedPrs": 758,
-          "lines": 1187118,
-          "reviewComments": 3342,
-          "ratedPrs": 308,
+          "mergedPrs": 760,
+          "lines": 1189186,
+          "reviewComments": 3356,
+          "ratedPrs": 309,
           "averageScore": 3.03,
           "poorPrs": 33,
-          "excellentPrs": 48
+          "excellentPrs": 49
         },
         "prs": [
+          {
+            "id": 1730,
+            "title": "[perf] 合并 DeepSeek-V4.1 的 QKV 与 RoPE 编译区域并优化分组输出投影",
+            "author": "mystri",
+            "mergedAt": "2026-12-30T21:03:58+08:00",
+            "lines": 87,
+            "reviews": 0,
+            "score": 4.0,
+            "reviewer": "xuyujun",
+            "level": "优秀",
+            "summary": "【MR评价】评价分数:4, 评价意见：高质量性能优化 PR，技术方案可接受，合入前只需将 2 个提交 squash 为单提交并保持 CI 通过。改动精准将 Q/K RoPE 合并入 QKV 局部编译区域，并在独立输出投影编译区域按 wo_a 分组序重排以触发 Inductor 原地旋转并消除拷贝，在 8 卡 A5 上取得稳定端到端收益（中位数每步节省 184 ms、约 1.18%），同时 100 步确定性训练逐位一致。 编码规范遵守度：代码风格整洁，CI 与全量 pre-commit 均已通过，torch_compile.md 文档与配方变更同步完整，PR 描述详实规范；仅需在合入前 squash 消除 stat/needs-squash； 代码设计：改动极小且解耦良好，通过 in_block 与编译状态判断将打包路径严格隔离在独立 `@local_compile` 区域内，eager、block_compile 与 GraphTrainer 路径保持零侵入，且与 BatchedLinear 内部布局衔接自然、无额外编译器补丁； DT质量：单测针对性强且隔离干净，使用分段位置索引覆盖了编译打包路径的前反向与权重梯度对齐，并通过 forward pre-hook 显式验证稀疏注意力与 wo_b 留在图外，同时辅以 100 步确定性整网逐位对齐和算子级性能拆解，验证充分;",
+            "nonstandardReviewer": "",
+            "nonstandardReason": "",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1730",
+            "detail": [
+              {
+                "type": "MR评价",
+                "author": "xuyujun",
+                "path": "",
+                "body": "【MR评价】评价分数:4, 评价意见：高质量性能优化 PR，技术方案可接受，合入前只需将 2 个提交 squash 为单提交并保持 CI 通过。改动精准将 Q/K RoPE 合并入 QKV 局部编译区域，并在独立输出投影编译区域按 wo_a 分组序重排以触发 Inductor 原地旋转并消除拷贝，在 8 卡 A5 上取得稳定端到端收益（中位数每步节省 184 ms、约 1.18%），同时 100 步确定性训练逐位一致。 编码规范遵守度：代码风格整洁，CI 与全量 pre-commit 均已通过，torch_compile.md 文档与配方变更同步完整，PR 描述详实规范；仅需在合入前 squash 消除 stat/needs-squash； 代码设计：改动极小且解耦良好，通过 in_block 与编译状态判断将打包路径严格隔离在独立 `@local_compile` 区域内，eager、block_compile 与 GraphTrainer 路径保持零侵入，且与 BatchedLinear 内部布局衔接自然、无额外编译器补丁； DT质量：单测针对性强且隔离干净，使用分段位置索引覆盖了编译打包路径的前反向与权重梯度对齐，并通过 forward pre-hook 显式验证稀疏注意力与 wo_b 留在图外，同时辅以 100 步确定性整网逐位对齐和算子级性能拆解，验证充分;",
+                "createdAt": "2026-12-30T21:03:42+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1685,
+            "title": "[test]  bert adapter squad dataset",
+            "author": "huangjiaxin_1",
+            "mergedAt": "2026-12-30T10:53:41+08:00",
+            "lines": 1981,
+            "reviews": 14,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "zhuofanshen",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1685",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "experiments/torchao-npu/tests/wrapper_tensors/test_int8_wrapper_tensor.py:2",
+                "body": "当前PR改动代码超过1k行，建议拆分PR后合入。 问题编号：R1685-001 <!-- pilot-issue:1082:1 --> <!-- pilot-review:01878ef2db174d7784e6de08fb1c46ca:4f0aaa2342022e3ff66f0e16 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:32:42+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/models/bert/test_squad.py:14",
+                "body": "实际位置是 `tests/unit_tests/models/bert/test_squad.py:13-14`。 严重(S1): 这里导入的 `_question_answering_loss` 在 `torchtitan_npu/models/bert/loss.py` 中不存在，`torchtitan_npu.models.bert.squad` 模块也不存在，pytest 收集阶段就会报 ImportError/ModuleNotFoundError，整个 bert 单测目录无法运行。建议先合入 SQuAD 生产实现（或在本 PR 补齐），否则先标记 skip/xfail 并登记待实现项。 问题编号：R1685-002 <!-- pilot-issue:1082:2 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:b20c95d987964c6599ba5472 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:44:49+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/models/bert/test_dataloader.py:19",
+                "body": "实际位置是 `tests/unit_tests/models/bert/test_dataloader.py:10-12`。 严重(S1): `BertQuestionAnsweringDataLoader` 不在 `torchtitan_npu/models/bert/dataloader.py`（当前只有 `BertClassificationDataLoader`/`BertPretrainingDataLoader`），导入即失败，整个文件无法收集。需要与生产实现一起合入或先补上该类。 问题编号：R1685-003 <!-- pilot-issue:1082:3 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:efc55f97fb2f6639f435a4d7 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:44:51+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/models/bert/test_loss.py:6",
+                "body": "严重(S1): `torchtitan_npu/models/bert/loss.py` 目前只有 `BertClassificationLoss`/`BertPreTrainingLoss`，没有 `BertQuestionAnsweringLoss`，导入即 ImportError。需要先实现 QA loss，或暂缓该测试。 问题编号：R1685-004 <!-- pilot-issue:1082:4 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:813bc0a88a18f5d11f431f4c --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:44:53+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/models/bert/test_activation.py:12",
+                "body": "严重(S1): `model_registry` 在 `torchtitan_npu/models/bert/__init__.py:152-153` 只接受 `classification`/`pretraining`，传入 `question_answering` 会直接抛 ValueError；同样的调用还出现在 `test_checkpoint.py:31` 和 `override/bert/test_attention.py:14`。这个 GELU 测试本身不依赖 QA task，建议改用默认分类 task 让现有实现可测；QA 相关测试等 `model_registry` 和 `qa_outputs` 实现后再加。 问题编号：R1685-005 <!-- pilot-issue:1082:5 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:7720b5abfe3789e1b6e6ae7c --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:44:55+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/extensions/adaptor/torchao/test_converter.py:189",
+                "body": "严重(S1): 这里把原来覆盖 `classification` 与 `pretraining` 的参数化用例改成只测 `question_answering`，而当前 `model_registry` 拒绝该 task，两个 W8A8 用例都会抛 ValueError；同时丢失了既有分类/预训练路径的 W8A8 FFN 包装覆盖。建议恢复原参数化，仅在 QA 实现就绪后追加 `question_answering`（211 行同理）。 问题编号：R1685-006 <!-- pilot-issue:1082:6 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:77339266a7641ee9995267ff --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:44:56+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/integration_tests/bert_train.sh:35",
+                "body": "严重(S1): 这里调用的 `examples/bert/bert_1p_squad.sh` 在当前仓库中不存在（`examples/` 下只有 `qwen3_5/run_qwen_sft.sh`），bash 会直接报 No such file or directory，三个 bert 集成用例都会失败。需要在本 PR 或生产 PR 中添加该启动脚本，并确认它接收两个数据文件路径、使用上述环境变量。 问题编号：R1685-007 <!-- pilot-issue:1082:7 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:af436020ee3e684bfb653b05 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:44:58+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/integration_tests/run_tests.py:84",
+                "body": "严重(S1): `build_bert_test_list()` 被加入默认 `models` suite，但 `tests/integration_tests/bert.py:20` 使用的 `CONFIG=bert_{size}_squad_{version}` 在 `torchtitan_npu_recipes/models/bert.py` 中没有对应工厂，且 `bert_train.sh` 依赖的启动脚本缺失。结果是默认 `models` 集成 suite 新增 3 个必失败用例，影响所有 PR 的全量集成作业。应先保证生产入口与 recipe 工厂存在，再并入默认 suite。 问题编号：R1685-008 <!-- pilot-issue:1082:8 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:dcdfb9b0526c30997909a760 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:45:00+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/recipes/test_bert_examples.py:80",
+                "body": "实际位置是 `tests/unit_tests/recipes/test_bert_examples.py:77-78`。 严重(S1): `_load` 默认加载 `torchtitan_npu_recipes.models.bert.bert_base_squad_v1`，当前 recipe 模块没有该工厂，ConfigLoader 会抛 ValueError；此外 88-89、156-163 行断言的 `load_mode=='fresh'`、`resume_path`、`max_query_length`、`include_metadata`、`early_stopping_patience`、`keep_latest_k==2`、`validator.freq==10_000`、`BERT_ACTIVATION_REMAT`、`BERT_KEEP_LATEST_K` 在当前配方/配置中都不存在或默认值不同。需与配方实现同步，否则该文件全部用例失败。 问题编号：R1685-009 <!-- pilot-issue:1082:9 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:d90216430517768b6696c3c9 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:45:02+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/integration_tests/bert.py:27",
+                "body": "一般(S2): v1 用例通过 `_write_squad`（74-80 行）只生成 1 条训练问答，但 `bert_train.sh` 设置 `BERT_GLOBAL_BATCH_SIZE=2`、`BERT_LOCAL_BATCH_SIZE=2`；现有 BERT 训练契约要求 `drop_last=True`，而 `dataloader.py:80-87` 在 `num_batches==0` 时直接抛 ValueError。即使生产实现补齐，v1 用例仍会在 dataloader 初始化失败。建议 v1 也生成至少 2 条可回答训练样本，或将 batch 改为 1。 问题编号：R1685-010 <!-- pilot-issue:1082:10 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:0d3b4a2c8c1088c3277713d9 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:45:04+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/integration_tests/bert.py:16",
+                "body": "一般(S2): 新增的 3 个 models 用例没有登记到 `tests/pr_test_mappings.py` 的 `CASES['models']` 与 `NPU_TARGETS`（`tests/integration_tests/bert.py`、`bert_train.sh` 也没有 NPU_TARGETS 规则）；同时 `models/bert/`、`override/bert/`、`recipes/test_bert_examples.py` 也未登记到 `CASES['unit']`。按 `tests/integration_tests/AGENTS.md` 和 `tests/AGENTS.md`，非空 PR 清单筛选时这些新用例不会因 bert 源码改动被自动选中（已模拟对 `torchtitan_npu/models/bert/model.py` 的变更返回 SKIP）。请同步登记用例特征与 NPU_TARGETS。 问题编号：R1685-011 <!-- pilot-issue:1082:11 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:e6dc6e3ede1f103eec934c85 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:45:05+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/smoke_tests/ops/test_bert_training_ops.py:26",
+                "body": "一般(S2): 新增 smoke 测试未在 `tests/pr_test_mappings.py` 的 `CASES['smoke']` 和 `NPU_TARGETS` 登记（`SOURCE_FEATURES` 中 bert 模型只有 `bert` 特征，但没有任何 smoke/models/unit 用例登记该特征），按 `tests/smoke_tests/AGENTS.md` 规则，后续 BERT 源码改动不会选中该测试；同时 115 行 W8A8 用例依赖当前缺失的 `torchao_npu.ops.int8_ops`。请在映射中登记测试及对应源码特征，并先补齐 int8 算子。 问题编号：R1685-012 <!-- pilot-issue:1082:12 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:6e1591dc79454d8d5b26aa19 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:45:07+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "experiments/torchao-npu/tests/wrapper_tensors/test_int8_wrapper_tensor.py:9",
+                "body": "实际位置是 `experiments/torchao-npu/tests/wrapper_tensors/test_int8_wrapper_tensor.py:8-9`。 一般(S2): 这个文件放在 `experiments/torchao-npu/tests/wrapper_tensors/`，但 `run_tests.sh` 的 cpu/device/integration 模式只收集 `tests/unit_tests`、`tests/device_tests`、`tests/integration_tests`，因此它不会被任何 CI 模式执行；且第 8 行导入的 `torchao_npu.quantization.quant_primitives.int8` 在仓库中不存在，`int8_wrapper_tensor.py:20` 运行时还依赖缺失的 `torchao_npu.ops.int8_ops`。该用例使用 `device='npu'` 与 inductor，建议补齐生产模块后移到 `tests/device_tests/wrapper_tensors/` 并登记到对应映射。 问题编号：R1685-013 <!-- pilot-issue:1082:13 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:e03c656f21f15831c83ecdd7 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:45:09+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/integration_tests/README.md:66",
+                "body": "一般(S2): 【文档同步】新增说明只写了 Base/Large 的 SQuAD 1.1 用例，实际 `build_bert_test_list()` 还包含 `bert_base_squad_v2_w8a8`（SQuAD 2.0 + W8A8_INT），且文中引用的 `examples/bert/bert_1p_squad.sh` 在当前仓库不存在。请补充第三个用例，并在启动脚本落地后再保留该入口描述。 问题编号：R1685-014 <!-- pilot-issue:1082:14 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:e520169dd9c707d1bf3a28f3 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:45:11+08:00"
+              }
+            ]
+          },
           {
             "id": 1721,
             "title": "[feat] Route V4.1 mHC reduce and RMSNorm through TileKernels",
@@ -218471,9 +219042,9 @@
             "poor_prs": 0,
             "excellent_prs": 3,
             "review_comments": 1091,
-            "scored_prs": 162,
+            "scored_prs": 163,
             "scored_poor": 21,
-            "scored_excellent": 21,
+            "scored_excellent": 22,
             "nonstandard_prs": 87,
             "review_prs": 300
           },
@@ -218485,12 +219056,12 @@
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
-            "review_comments": 589,
+            "review_comments": 603,
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
             "nonstandard_prs": 0,
-            "review_prs": 247
+            "review_prs": 248
           },
           {
             "name": "lrwei0709",
@@ -218594,17 +219165,17 @@
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
-            "nonstandard_prs": 30,
+            "nonstandard_prs": 31,
             "review_prs": 41
           },
           {
             "name": "mystri",
-            "submit_prs": 52,
-            "submit_lines": 172125,
+            "submit_prs": 53,
+            "submit_lines": 172212,
             "received_reviews": 180,
-            "rated_prs": 16,
+            "rated_prs": 17,
             "poor_prs": 1,
-            "excellent_prs": 5,
+            "excellent_prs": 6,
             "review_comments": 65,
             "scored_prs": 0,
             "scored_poor": 0,
@@ -218854,9 +219425,9 @@
           },
           {
             "name": "huangjiaxin_1",
-            "submit_prs": 10,
-            "submit_lines": 15635,
-            "received_reviews": 68,
+            "submit_prs": 11,
+            "submit_lines": 17616,
+            "received_reviews": 82,
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
@@ -220054,14 +220625,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       },
@@ -233025,14 +233596,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       }
@@ -233121,15 +233692,154 @@
           ]
         },
         "metrics": {
-          "mergedPrs": 1052,
-          "lines": 1459343,
-          "reviewComments": 4158,
-          "ratedPrs": 518,
-          "averageScore": 3.02,
+          "mergedPrs": 1054,
+          "lines": 1461411,
+          "reviewComments": 4172,
+          "ratedPrs": 519,
+          "averageScore": 3.03,
           "poorPrs": 43,
-          "excellentPrs": 86
+          "excellentPrs": 87
         },
         "prs": [
+          {
+            "id": 1730,
+            "title": "[perf] 合并 DeepSeek-V4.1 的 QKV 与 RoPE 编译区域并优化分组输出投影",
+            "author": "mystri",
+            "mergedAt": "2026-12-30T21:03:58+08:00",
+            "lines": 87,
+            "reviews": 0,
+            "score": 4.0,
+            "reviewer": "xuyujun",
+            "level": "优秀",
+            "summary": "【MR评价】评价分数:4, 评价意见：高质量性能优化 PR，技术方案可接受，合入前只需将 2 个提交 squash 为单提交并保持 CI 通过。改动精准将 Q/K RoPE 合并入 QKV 局部编译区域，并在独立输出投影编译区域按 wo_a 分组序重排以触发 Inductor 原地旋转并消除拷贝，在 8 卡 A5 上取得稳定端到端收益（中位数每步节省 184 ms、约 1.18%），同时 100 步确定性训练逐位一致。 编码规范遵守度：代码风格整洁，CI 与全量 pre-commit 均已通过，torch_compile.md 文档与配方变更同步完整，PR 描述详实规范；仅需在合入前 squash 消除 stat/needs-squash； 代码设计：改动极小且解耦良好，通过 in_block 与编译状态判断将打包路径严格隔离在独立 `@local_compile` 区域内，eager、block_compile 与 GraphTrainer 路径保持零侵入，且与 BatchedLinear 内部布局衔接自然、无额外编译器补丁； DT质量：单测针对性强且隔离干净，使用分段位置索引覆盖了编译打包路径的前反向与权重梯度对齐，并通过 forward pre-hook 显式验证稀疏注意力与 wo_b 留在图外，同时辅以 100 步确定性整网逐位对齐和算子级性能拆解，验证充分;",
+            "nonstandardReviewer": "",
+            "nonstandardReason": "",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1730",
+            "detail": [
+              {
+                "type": "MR评价",
+                "author": "xuyujun",
+                "path": "",
+                "body": "【MR评价】评价分数:4, 评价意见：高质量性能优化 PR，技术方案可接受，合入前只需将 2 个提交 squash 为单提交并保持 CI 通过。改动精准将 Q/K RoPE 合并入 QKV 局部编译区域，并在独立输出投影编译区域按 wo_a 分组序重排以触发 Inductor 原地旋转并消除拷贝，在 8 卡 A5 上取得稳定端到端收益（中位数每步节省 184 ms、约 1.18%），同时 100 步确定性训练逐位一致。 编码规范遵守度：代码风格整洁，CI 与全量 pre-commit 均已通过，torch_compile.md 文档与配方变更同步完整，PR 描述详实规范；仅需在合入前 squash 消除 stat/needs-squash； 代码设计：改动极小且解耦良好，通过 in_block 与编译状态判断将打包路径严格隔离在独立 `@local_compile` 区域内，eager、block_compile 与 GraphTrainer 路径保持零侵入，且与 BatchedLinear 内部布局衔接自然、无额外编译器补丁； DT质量：单测针对性强且隔离干净，使用分段位置索引覆盖了编译打包路径的前反向与权重梯度对齐，并通过 forward pre-hook 显式验证稀疏注意力与 wo_b 留在图外，同时辅以 100 步确定性整网逐位对齐和算子级性能拆解，验证充分;",
+                "createdAt": "2026-12-30T21:03:42+08:00"
+              }
+            ]
+          },
+          {
+            "id": 1685,
+            "title": "[test]  bert adapter squad dataset",
+            "author": "huangjiaxin_1",
+            "mergedAt": "2026-12-30T10:53:41+08:00",
+            "lines": 1981,
+            "reviews": 14,
+            "score": null,
+            "reviewer": "",
+            "level": "未评分",
+            "summary": "",
+            "nonstandardReviewer": "zhuofanshen",
+            "nonstandardReason": "只有LGTM无评分",
+            "htmlUrl": "https://gitcode.com/cann/torchtitan-npu/merge_requests/1685",
+            "detail": [
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "experiments/torchao-npu/tests/wrapper_tensors/test_int8_wrapper_tensor.py:2",
+                "body": "当前PR改动代码超过1k行，建议拆分PR后合入。 问题编号：R1685-001 <!-- pilot-issue:1082:1 --> <!-- pilot-review:01878ef2db174d7784e6de08fb1c46ca:4f0aaa2342022e3ff66f0e16 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:32:42+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/models/bert/test_squad.py:14",
+                "body": "实际位置是 `tests/unit_tests/models/bert/test_squad.py:13-14`。 严重(S1): 这里导入的 `_question_answering_loss` 在 `torchtitan_npu/models/bert/loss.py` 中不存在，`torchtitan_npu.models.bert.squad` 模块也不存在，pytest 收集阶段就会报 ImportError/ModuleNotFoundError，整个 bert 单测目录无法运行。建议先合入 SQuAD 生产实现（或在本 PR 补齐），否则先标记 skip/xfail 并登记待实现项。 问题编号：R1685-002 <!-- pilot-issue:1082:2 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:b20c95d987964c6599ba5472 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:44:49+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/models/bert/test_dataloader.py:19",
+                "body": "实际位置是 `tests/unit_tests/models/bert/test_dataloader.py:10-12`。 严重(S1): `BertQuestionAnsweringDataLoader` 不在 `torchtitan_npu/models/bert/dataloader.py`（当前只有 `BertClassificationDataLoader`/`BertPretrainingDataLoader`），导入即失败，整个文件无法收集。需要与生产实现一起合入或先补上该类。 问题编号：R1685-003 <!-- pilot-issue:1082:3 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:efc55f97fb2f6639f435a4d7 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:44:51+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/models/bert/test_loss.py:6",
+                "body": "严重(S1): `torchtitan_npu/models/bert/loss.py` 目前只有 `BertClassificationLoss`/`BertPreTrainingLoss`，没有 `BertQuestionAnsweringLoss`，导入即 ImportError。需要先实现 QA loss，或暂缓该测试。 问题编号：R1685-004 <!-- pilot-issue:1082:4 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:813bc0a88a18f5d11f431f4c --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:44:53+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/models/bert/test_activation.py:12",
+                "body": "严重(S1): `model_registry` 在 `torchtitan_npu/models/bert/__init__.py:152-153` 只接受 `classification`/`pretraining`，传入 `question_answering` 会直接抛 ValueError；同样的调用还出现在 `test_checkpoint.py:31` 和 `override/bert/test_attention.py:14`。这个 GELU 测试本身不依赖 QA task，建议改用默认分类 task 让现有实现可测；QA 相关测试等 `model_registry` 和 `qa_outputs` 实现后再加。 问题编号：R1685-005 <!-- pilot-issue:1082:5 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:7720b5abfe3789e1b6e6ae7c --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:44:55+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/extensions/adaptor/torchao/test_converter.py:189",
+                "body": "严重(S1): 这里把原来覆盖 `classification` 与 `pretraining` 的参数化用例改成只测 `question_answering`，而当前 `model_registry` 拒绝该 task，两个 W8A8 用例都会抛 ValueError；同时丢失了既有分类/预训练路径的 W8A8 FFN 包装覆盖。建议恢复原参数化，仅在 QA 实现就绪后追加 `question_answering`（211 行同理）。 问题编号：R1685-006 <!-- pilot-issue:1082:6 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:77339266a7641ee9995267ff --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:44:56+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/integration_tests/bert_train.sh:35",
+                "body": "严重(S1): 这里调用的 `examples/bert/bert_1p_squad.sh` 在当前仓库中不存在（`examples/` 下只有 `qwen3_5/run_qwen_sft.sh`），bash 会直接报 No such file or directory，三个 bert 集成用例都会失败。需要在本 PR 或生产 PR 中添加该启动脚本，并确认它接收两个数据文件路径、使用上述环境变量。 问题编号：R1685-007 <!-- pilot-issue:1082:7 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:af436020ee3e684bfb653b05 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:44:58+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/integration_tests/run_tests.py:84",
+                "body": "严重(S1): `build_bert_test_list()` 被加入默认 `models` suite，但 `tests/integration_tests/bert.py:20` 使用的 `CONFIG=bert_{size}_squad_{version}` 在 `torchtitan_npu_recipes/models/bert.py` 中没有对应工厂，且 `bert_train.sh` 依赖的启动脚本缺失。结果是默认 `models` 集成 suite 新增 3 个必失败用例，影响所有 PR 的全量集成作业。应先保证生产入口与 recipe 工厂存在，再并入默认 suite。 问题编号：R1685-008 <!-- pilot-issue:1082:8 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:dcdfb9b0526c30997909a760 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:45:00+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/unit_tests/recipes/test_bert_examples.py:80",
+                "body": "实际位置是 `tests/unit_tests/recipes/test_bert_examples.py:77-78`。 严重(S1): `_load` 默认加载 `torchtitan_npu_recipes.models.bert.bert_base_squad_v1`，当前 recipe 模块没有该工厂，ConfigLoader 会抛 ValueError；此外 88-89、156-163 行断言的 `load_mode=='fresh'`、`resume_path`、`max_query_length`、`include_metadata`、`early_stopping_patience`、`keep_latest_k==2`、`validator.freq==10_000`、`BERT_ACTIVATION_REMAT`、`BERT_KEEP_LATEST_K` 在当前配方/配置中都不存在或默认值不同。需与配方实现同步，否则该文件全部用例失败。 问题编号：R1685-009 <!-- pilot-issue:1082:9 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:d90216430517768b6696c3c9 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:45:02+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/integration_tests/bert.py:27",
+                "body": "一般(S2): v1 用例通过 `_write_squad`（74-80 行）只生成 1 条训练问答，但 `bert_train.sh` 设置 `BERT_GLOBAL_BATCH_SIZE=2`、`BERT_LOCAL_BATCH_SIZE=2`；现有 BERT 训练契约要求 `drop_last=True`，而 `dataloader.py:80-87` 在 `num_batches==0` 时直接抛 ValueError。即使生产实现补齐，v1 用例仍会在 dataloader 初始化失败。建议 v1 也生成至少 2 条可回答训练样本，或将 batch 改为 1。 问题编号：R1685-010 <!-- pilot-issue:1082:10 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:0d3b4a2c8c1088c3277713d9 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:45:04+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/integration_tests/bert.py:16",
+                "body": "一般(S2): 新增的 3 个 models 用例没有登记到 `tests/pr_test_mappings.py` 的 `CASES['models']` 与 `NPU_TARGETS`（`tests/integration_tests/bert.py`、`bert_train.sh` 也没有 NPU_TARGETS 规则）；同时 `models/bert/`、`override/bert/`、`recipes/test_bert_examples.py` 也未登记到 `CASES['unit']`。按 `tests/integration_tests/AGENTS.md` 和 `tests/AGENTS.md`，非空 PR 清单筛选时这些新用例不会因 bert 源码改动被自动选中（已模拟对 `torchtitan_npu/models/bert/model.py` 的变更返回 SKIP）。请同步登记用例特征与 NPU_TARGETS。 问题编号：R1685-011 <!-- pilot-issue:1082:11 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:e6dc6e3ede1f103eec934c85 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:45:05+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/smoke_tests/ops/test_bert_training_ops.py:26",
+                "body": "一般(S2): 新增 smoke 测试未在 `tests/pr_test_mappings.py` 的 `CASES['smoke']` 和 `NPU_TARGETS` 登记（`SOURCE_FEATURES` 中 bert 模型只有 `bert` 特征，但没有任何 smoke/models/unit 用例登记该特征），按 `tests/smoke_tests/AGENTS.md` 规则，后续 BERT 源码改动不会选中该测试；同时 115 行 W8A8 用例依赖当前缺失的 `torchao_npu.ops.int8_ops`。请在映射中登记测试及对应源码特征，并先补齐 int8 算子。 问题编号：R1685-012 <!-- pilot-issue:1082:12 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:6e1591dc79454d8d5b26aa19 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:45:07+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "experiments/torchao-npu/tests/wrapper_tensors/test_int8_wrapper_tensor.py:9",
+                "body": "实际位置是 `experiments/torchao-npu/tests/wrapper_tensors/test_int8_wrapper_tensor.py:8-9`。 一般(S2): 这个文件放在 `experiments/torchao-npu/tests/wrapper_tensors/`，但 `run_tests.sh` 的 cpu/device/integration 模式只收集 `tests/unit_tests`、`tests/device_tests`、`tests/integration_tests`，因此它不会被任何 CI 模式执行；且第 8 行导入的 `torchao_npu.quantization.quant_primitives.int8` 在仓库中不存在，`int8_wrapper_tensor.py:20` 运行时还依赖缺失的 `torchao_npu.ops.int8_ops`。该用例使用 `device='npu'` 与 inductor，建议补齐生产模块后移到 `tests/device_tests/wrapper_tensors/` 并登记到对应映射。 问题编号：R1685-013 <!-- pilot-issue:1082:13 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:e03c656f21f15831c83ecdd7 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:45:09+08:00"
+              },
+              {
+                "type": "检视意见",
+                "author": "Messi8",
+                "path": "tests/integration_tests/README.md:66",
+                "body": "一般(S2): 【文档同步】新增说明只写了 Base/Large 的 SQuAD 1.1 用例，实际 `build_bert_test_list()` 还包含 `bert_base_squad_v2_w8a8`（SQuAD 2.0 + W8A8_INT），且文中引用的 `examples/bert/bert_1p_squad.sh` 在当前仓库不存在。请补充第三个用例，并在启动脚本落地后再保留该入口描述。 问题编号：R1685-014 <!-- pilot-issue:1082:14 --> <!-- pilot-review:bc9a8745711446569102d94da22994a8:e520169dd9c707d1bf3a28f3 --> 审查版本：`f798e2842c1b3ec43c62720846a9b24e8dae5056`",
+                "createdAt": "2026-12-26T10:45:11+08:00"
+              }
+            ]
+          },
           {
             "id": 1721,
             "title": "[feat] Route V4.1 mHC reduce and RMSNorm through TileKernels",
@@ -283846,11 +284556,26 @@
             "poor_prs": 0,
             "excellent_prs": 8,
             "review_comments": 1373,
-            "scored_prs": 216,
+            "scored_prs": 217,
             "scored_poor": 25,
-            "scored_excellent": 34,
+            "scored_excellent": 35,
             "nonstandard_prs": 105,
             "review_prs": 392
+          },
+          {
+            "name": "Messi8",
+            "submit_prs": 0,
+            "submit_lines": 0,
+            "received_reviews": 0,
+            "rated_prs": 0,
+            "poor_prs": 0,
+            "excellent_prs": 0,
+            "review_comments": 603,
+            "scored_prs": 0,
+            "scored_poor": 0,
+            "scored_excellent": 0,
+            "nonstandard_prs": 0,
+            "review_prs": 248
           },
           {
             "name": "lrwei0709",
@@ -283866,21 +284591,6 @@
             "scored_excellent": 25,
             "nonstandard_prs": 159,
             "review_prs": 87
-          },
-          {
-            "name": "Messi8",
-            "submit_prs": 0,
-            "submit_lines": 0,
-            "received_reviews": 0,
-            "rated_prs": 0,
-            "poor_prs": 0,
-            "excellent_prs": 0,
-            "review_comments": 589,
-            "scored_prs": 0,
-            "scored_poor": 0,
-            "scored_excellent": 0,
-            "nonstandard_prs": 0,
-            "review_prs": 247
           },
           {
             "name": "depeng1994",
@@ -283944,12 +284654,12 @@
           },
           {
             "name": "mystri",
-            "submit_prs": 87,
-            "submit_lines": 347595,
+            "submit_prs": 88,
+            "submit_lines": 347682,
             "received_reviews": 334,
-            "rated_prs": 43,
+            "rated_prs": 44,
             "poor_prs": 2,
-            "excellent_prs": 12,
+            "excellent_prs": 13,
             "review_comments": 108,
             "scored_prs": 0,
             "scored_poor": 0,
@@ -283984,7 +284694,7 @@
             "scored_prs": 0,
             "scored_poor": 0,
             "scored_excellent": 0,
-            "nonstandard_prs": 30,
+            "nonstandard_prs": 31,
             "review_prs": 41
           },
           {
@@ -284319,9 +285029,9 @@
           },
           {
             "name": "huangjiaxin_1",
-            "submit_prs": 10,
-            "submit_lines": 15635,
-            "received_reviews": 68,
+            "submit_prs": 11,
+            "submit_lines": 17616,
+            "received_reviews": 82,
             "rated_prs": 0,
             "poor_prs": 0,
             "excellent_prs": 0,
@@ -285684,14 +286394,14 @@
           }
         ],
         "lastSync": {
-          "id": 204,
+          "id": 205,
           "repo": "cann/torchtitan-npu",
-          "started_at": "2026-12-30T00:00:06.010818+08:00",
-          "finished_at": "2026-12-30T00:01:09.250558+08:00",
-          "window_start": "2026-12-29T00:00:00+08:00",
-          "window_end": "2026-12-30T00:00:00+08:00",
+          "started_at": "2026-12-31T00:00:05.322299+08:00",
+          "finished_at": "2026-12-31T00:00:18.528549+08:00",
+          "window_start": "2026-12-30T00:00:00+08:00",
+          "window_end": "2026-12-31T00:00:00+08:00",
           "status": "success",
-          "pr_count": 13,
+          "pr_count": 2,
           "error": null
         }
       }
